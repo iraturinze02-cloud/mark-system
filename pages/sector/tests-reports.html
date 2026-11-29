@@ -2122,9 +2122,11 @@ function renderTeachers(overall, bySubject) {
             <td>${escapeHTML(item.school)}</td>
             <td>
     ${item.subjects?.length
-        ? item.subjects.map(subject =>
-            `<span class="subject-tag">${escapeHTML(subject.subject)}</span>`
-          ).join(" ")
+        ? item.subjects.map(subject => {
+            const subjectName = subject.subject || subject.name || "—";
+            const subjectCode = subject.subject_code || subject.code;
+            return `<span class="subject-tag">${escapeHTML(subjectName)}${subjectCode ? ` (${escapeHTML(subjectCode)})` : ""}</span>`;
+          }).join(" ")
         : "—"
     }
 </td>
@@ -2477,13 +2479,14 @@ function createPngReportCanvas() {
         { title: "OVERALL TEACHER PERFORMANCE", rows: reports.teacher_overall_performance || [], type: "teachers" },
         {
             title: "TEACHER PERFORMANCE BY SUBJECT",
-            rows: (reports.teacher_subject_performance || []).flatMap(group =>
-                (group.teachers || []).map(item => ({
-                    ...item,
+            rows: (reports.teacher_subject_performance || []).flatMap(group => [
+                {
+                    _subjectHeader: true,
                     subject: group.subject,
                     subject_code: group.subject_code
-                }))
-            ),
+                },
+                ...(Array.isArray(group.teachers) ? group.teachers : [])
+            ]),
             type: "teacherSubjects"
         },
         { title: "ACADEMIC YEAR TEST PROGRESS", rows: reports.academic_year_progress || [], type: "tests" }
@@ -2689,6 +2692,19 @@ function createPngReportCanvas() {
         }
 
         items.forEach((item, rowIndex) => {
+            if (section.type === "teacherSubjects" && item._subjectHeader) {
+                ctx.fillStyle = "#eaf0f7";
+                ctx.fillRect(tableX, y, tableWidth, rowHeight);
+                const heading = `${item.subject || "Subject"}${item.subject_code ? ` (${item.subject_code})` : ""}`;
+                drawCanvasText(ctx, heading, tableX + 12, y + 25, {
+                    color: "#102e56",
+                    font: "bold 13px Arial",
+                    maxWidth: tableWidth - 24
+                });
+                y += rowHeight;
+                return;
+            }
+
             ctx.fillStyle = rowIndex % 2 === 0 ? "#ffffff" : "#f9fbfd";
             ctx.fillRect(tableX, y, tableWidth, rowHeight);
 
@@ -2788,6 +2804,8 @@ function getPngColumns(type) {
             { label: "RANK" },
             { label: "TEACHER" },
             { label: "SCHOOL" },
+            { label: "SUBJECT(S)" },
+            { label: "LEARNERS" },
             { label: "RESULTS" },
             { label: "PASSED RESULTS" },
             { label: "FAILED RESULTS" },
@@ -2795,9 +2813,10 @@ function getPngColumns(type) {
             { label: "PASS RATE" }
         ],
         teacherSubjects: [
+            { label: "RANK" },
             { label: "TEACHER" },
             { label: "SCHOOL" },
-            { label: "SUBJECT" },
+            { label: "LEARNERS" },
             { label: "RESULTS" },
             { label: "PASSED RESULTS" },
             { label: "FAILED RESULTS" },
@@ -2859,6 +2878,12 @@ function getPngRow(type, item) {
             item.rank,
             item.teacher,
             item.school,
+            (item.subjects || []).map(subject => {
+                const name = subject.subject || subject.name || "";
+                const code = subject.subject_code || subject.code;
+                return code ? `${name} (${code})` : name;
+            }).filter(Boolean).join(", ") || "—",
+            item.candidates,
             item.recorded,
             item.passed,
             item.failed,
@@ -2866,9 +2891,10 @@ function getPngRow(type, item) {
             `${item.pass_rate}%`
         ],
         teacherSubjects: [
+            item.rank,
             item.teacher,
             item.school,
-            item.subject_code || item.subject,
+            item.candidates,
             item.recorded,
             item.passed,
             item.failed,
@@ -3309,17 +3335,25 @@ function pdfTableDefinitions(reports) {
                 { label: "RANK" },
                 { label: "TEACHER" },
                 { label: "SCHOOL" },
+                { label: "SUBJECT(S)" },
+                { label: "LEARNERS" },
                 { label: "RESULTS" },
                 { label: "PASSED RESULTS" },
                 { label: "FAILED RESULTS" },
                 { label: "AVERAGE %" },
                 { label: "PASS RATE" }
             ],
-            widths: [10, 40, 39, 20, 17, 17, 23, 23],
+            widths: [9, 34, 34, 34, 15, 15, 16, 16, 20, 20],
             rows: list("teacher_overall_performance").map(item => [
                 item.rank,
                 item.teacher,
                 item.school,
+                (item.subjects || []).map(subject => {
+                    const name = subject.subject || subject.name || "";
+                    const code = subject.subject_code || subject.code;
+                    return code ? `${name} (${code})` : name;
+                }).filter(Boolean).join(", ") || "—",
+                item.candidates,
                 item.recorded,
                 item.passed,
                 item.failed,
@@ -3327,13 +3361,12 @@ function pdfTableDefinitions(reports) {
                 `${item.pass_rate}%`
             ])
         },
-        {
-            title: "Teacher Performance by Subject",
+        ...list("teacher_subject_performance").map(group => ({
+            title: `Teacher Performance by Subject — ${group.subject || "Subject"}${group.subject_code ? ` (${group.subject_code})` : ""}`,
             columns: [
                 { label: "RANK" },
                 { label: "TEACHER" },
                 { label: "SCHOOL" },
-                { label: "SUBJECT" },
                 { label: "LEARNERS" },
                 { label: "RESULTS" },
                 { label: "PASSED" },
@@ -3341,22 +3374,19 @@ function pdfTableDefinitions(reports) {
                 { label: "AVERAGE %" },
                 { label: "PASS RATE" }
             ],
-            widths: [10, 32, 32, 25, 17, 17, 15, 15, 20, 20],
-            rows: list("teacher_subject_performance").flatMap(group =>
-                (group.teachers || []).map(item => [
-                    item.rank,
-                    item.teacher,
-                    item.school,
-                    group.subject_code || group.subject,
-                    item.candidates,
-                    item.recorded,
-                    item.passed,
-                    item.failed,
-                    `${item.average_percentage}%`,
-                    `${item.pass_rate}%`
-                ])
-            )
-        },
+            widths: [10, 37, 37, 18, 18, 17, 17, 23, 23],
+            rows: (Array.isArray(group.teachers) ? group.teachers : []).map(item => [
+                item.rank,
+                item.teacher,
+                item.school,
+                item.candidates,
+                item.recorded,
+                item.passed,
+                item.failed,
+                `${item.average_percentage}%`,
+                `${item.pass_rate}%`
+            ])
+        })),
         {
             title: "Academic Year Test Progress",
             columns: [
