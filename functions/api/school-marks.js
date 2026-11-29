@@ -1,3 +1,4 @@
+
 import {
     connectDB,
     authenticateRole,
@@ -69,6 +70,7 @@ export async function onRequestGet(context) {
                           AND assigned.sector_id = $1
                     )
                 )
+                AND creator.role = 'sector_admin'
             `;
 
             parameters = [auth.sectorId];
@@ -274,10 +276,10 @@ export async function onRequestGet(context) {
                AND se.term_id = tsc.term_id
                AND LOWER(TRIM(se.status)) = 'active'
 
-LEFT JOIN students st
-    ON st.id = se.student_id
-   AND st.school_id = tc.school_id
-   AND LOWER(TRIM(st.status)) = 'active'
+            LEFT JOIN students st
+                ON st.id = se.student_id
+               AND st.school_id = tc.school_id
+               AND LOWER(TRIM(st.status)) = 'active'
 
             INNER JOIN test_subjects testSubject
                 ON testSubject.test_id = t.id
