@@ -88,8 +88,8 @@ function calculatePerformance(student, subjects) {
    Competition ranking:
    1, 1, 3
 
-   - Equal percentages receive equal positions.
-   - Incomplete students are not ranked.
+   Equal percentages receive equal positions.
+   Incomplete students are not ranked.
 ===================================================== */
 
 function assignRanks(students, performanceMap) {
@@ -195,8 +195,7 @@ export async function onRequestGet(context) {
         /* ---------------------------------------------
            4. VERIFY TEST ACCESS AND CREATOR
 
-           IMPORTANT:
-           users table uses the "name" column.
+           users table uses full_name, NOT name.
         --------------------------------------------- */
 
         const testResult = await client.query(
@@ -210,7 +209,7 @@ export async function onRequestGet(context) {
                 t.sector_id,
                 t.school_id,
 
-                creator.name AS creator_name,
+                creator.full_name AS creator_name,
                 creator.role AS creator_role
 
             FROM tests t
@@ -311,12 +310,6 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            7. SELECT PARTICIPATING SCHOOLS
-
-           Sector test:
-           Only participating schools in this sector.
-
-           School test:
-           Only this school.
         --------------------------------------------- */
 
         let schoolCondition = "";
@@ -350,8 +343,9 @@ export async function onRequestGet(context) {
         /* ---------------------------------------------
            8. LOAD STUDENTS, SUBJECTS AND MARKS
 
-           For sector tests, all participating schools
-           are loaded internally for ranking.
+           Sector test:
+           All participating schools are loaded internally
+           for ranking.
 
            Only this school's records are returned later.
         --------------------------------------------- */
@@ -537,9 +531,6 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            10. CALCULATE SCHOOL POSITIONS
-
-           Each school's students are ranked separately
-           within their respective classes.
         --------------------------------------------- */
 
         for (const classItem of allClasses) {
@@ -596,12 +587,6 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            11. CALCULATE SECTOR POSITIONS
-
-           Only sector-admin-created tests receive
-           sector positions.
-
-           Students are compared with students in the
-           same class across participating schools.
         --------------------------------------------- */
 
         if (isSectorTest) {
@@ -676,8 +661,6 @@ export async function onRequestGet(context) {
 
            Other participating schools are used only
            for calculating sector positions.
-
-           Their student records are not returned.
         --------------------------------------------- */
 
         const ownClasses = allClasses.filter(
@@ -724,7 +707,7 @@ export async function onRequestGet(context) {
 
                 created_at: test.created_at,
 
-                creator_name: test.creator_name,
+                full_name: test.creator_name,
 
                 creator_role: test.creator_role,
 
