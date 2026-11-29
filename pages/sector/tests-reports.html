@@ -1708,8 +1708,8 @@ function showEmpty() {
 ========================================================= */
 
 function renderDashboard(data) {
-    const reports = data.reports;
-    const summary = reports.summary;
+    const reports = data.reports || {};
+    const summary = reports.summary || {};
 
     $("kpiTests").textContent = formatNumber(summary.total_tests);
     $("kpiSchools").textContent = formatNumber(summary.total_schools);
@@ -1720,19 +1720,19 @@ function renderDashboard(data) {
 
     renderBandChart(reports.performance_distribution);
 
-    renderSchoolRanking(reports.school_ranking);
-    renderSchoolChart(reports.school_ranking);
+    renderSchoolRanking((reports.school_ranking || []));
+    renderSchoolChart((reports.school_ranking || []));
 
-    renderGender(reports.gender_analysis);
-    renderSubject(reports.subject_performance);
-    renderGrades(reports.grade_distribution);
+    renderGender((reports.gender_analysis || []));
+    renderSubject((reports.subject_performance || []));
+    renderGrades((reports.grade_distribution || []));
 
     renderTeachers(
         reports.teacher_overall_performance,
         reports.teacher_subject_performance
     );
 
-    renderTestProgress(reports.academic_year_progress);
+    renderTestProgress((reports.academic_year_progress || []));
 }
 
 
@@ -2107,7 +2107,7 @@ function renderTeachers(overall, bySubject) {
 
     /* =====================================================
        OVERALL TEACHER PERFORMANCE
-    ===================================================== */
+    \===================================================== */
 
     $("teacherOverallBody").innerHTML = overall.map(item => `
         <tr>
@@ -2141,7 +2141,7 @@ function renderTeachers(overall, bySubject) {
         </tr>
     `).join("") || `
         <tr>
-            <td colspan="9">
+            <td colspan="10">
                 No teacher results available for this academic period.
             </td>
         </tr>
@@ -2160,7 +2160,7 @@ function renderTeachers(overall, bySubject) {
        MATHEMATICS
        1. Teacher C
        2. Teacher D
-    ===================================================== */
+    \===================================================== */
 
     $("teacherSubjectBody").innerHTML = bySubject.map(group => {
 
@@ -2170,7 +2170,7 @@ function renderTeachers(overall, bySubject) {
 
         return `
             <tr class="subject-group-row">
-                <td colspan="10">
+                <td colspan="9">
                     <strong>
                         ${escapeHTML(group.subject)}
                     </strong>
@@ -2214,7 +2214,7 @@ function renderTeachers(overall, bySubject) {
         `;
     }).join("") || `
         <tr>
-            <td colspan="10">
+            <td colspan="9">
                 No teacher-subject results available.
             </td>
         </tr>
@@ -2223,7 +2223,7 @@ function renderTeachers(overall, bySubject) {
 
     /* =====================================================
        OVERALL TEACHER PERFORMANCE CHART
-    ===================================================== */
+    \===================================================== */
 
     chartDefaults();
 
@@ -2470,13 +2470,23 @@ function createPngReportCanvas() {
     const contentWidth = width - margin * 2;
 
     const sections = [
-        { title: "SCHOOL PERFORMANCE RANKING", rows: reports.school_ranking, type: "schools" },
-        { title: "SUBJECT PERFORMANCE", rows: reports.subject_performance, type: "subjects" },
-        { title: "GENDER ANALYSIS", rows: reports.gender_analysis, type: "gender" },
-        { title: "GRADE DISTRIBUTION", rows: reports.grade_distribution, type: "grades" },
-        { title: "OVERALL TEACHER PERFORMANCE", rows: reports.teacher_overall_performance, type: "teachers" },
-        { title: "TEACHER PERFORMANCE BY SUBJECT", rows: reports.teacher_subject_performance, type: "teacherSubjects" },
-        { title: "ACADEMIC YEAR TEST PROGRESS", rows: reports.academic_year_progress, type: "tests" }
+        { title: "SCHOOL PERFORMANCE RANKING", rows: reports.school_ranking || [], type: "schools" },
+        { title: "SUBJECT PERFORMANCE", rows: reports.subject_performance || [], type: "subjects" },
+        { title: "GENDER ANALYSIS", rows: reports.gender_analysis || [], type: "gender" },
+        { title: "GRADE DISTRIBUTION", rows: reports.grade_distribution || [], type: "grades" },
+        { title: "OVERALL TEACHER PERFORMANCE", rows: reports.teacher_overall_performance || [], type: "teachers" },
+        {
+            title: "TEACHER PERFORMANCE BY SUBJECT",
+            rows: (reports.teacher_subject_performance || []).flatMap(group =>
+                (group.teachers || []).map(item => ({
+                    ...item,
+                    subject: group.subject,
+                    subject_code: group.subject_code
+                }))
+            ),
+            type: "teacherSubjects"
+        },
+        { title: "ACADEMIC YEAR TEST PROGRESS", rows: reports.academic_year_progress || [], type: "tests" }
     ];
 
     const rowHeight = 39;
@@ -2908,7 +2918,8 @@ async function downloadPNG() {
         link.click();
         link.remove();
 
-        URL.revokeObjectURL(url);
+        // Give the browser time to start the download before releasing the blob URL.
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 
         showToast("PNG report downloaded.");
 
@@ -3008,85 +3019,88 @@ function pdfSectionTitle(doc, title, y) {
 function pdfDrawTable(doc, title, columns, rows, startY, options = {}) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
-
     const left = 13;
     const right = 13;
     const width = pageWidth - left - right;
-    const rowHeight = options.rowHeight || 7;
-    const headerHeight = 9;
+    const bottomLimit = pageHeight - 19;
+    const fontSize = options.fontSize || 6.2;
+    const headerHeight = options.headerHeight || 10;
+    const lineHeight = options.lineHeight || 3.1;
+    const minRowHeight = options.rowHeight || 7;
+    const maxCellLines = options.maxCellLines || 5;
 
-    let y = startY;
+    // Scale configured widths to the actual printable page width.
+    const supplied = options.widths || columns.map(() => 1);
+    const totalSupplied = supplied.reduce((sum, value) => sum + Number(value || 0), 0) || columns.length;
+    const columnWidths = supplied.map(value => width * (Number(value || 0) / totalSupplied));
 
-    y = pdfSectionTitle(doc, title, y);
+    let y = pdfSectionTitle(doc, title, startY);
+    let pageRowIndex = 0;
 
-    const columnWidths = options.widths ||
-        columns.map(() => width / columns.length);
+    function drawRunningHeader(continued = false) {
+        if (continued) {
+            pdfText(doc, "FILA GRADES SYSTEM  |  SECTOR REPORT", left, 10, {
+                size: 7, style: "bold", color: [119, 134, 153]
+            });
+            pdfText(doc, `${title} — CONTINUED`, pageWidth - right, 10, {
+                size: 7, style: "bold", color: [16, 46, 86], align: "right"
+            });
+            y = 16;
+        }
 
-    function drawHeader() {
         pdfRect(doc, left, y, width, headerHeight, [235, 241, 248]);
-
         let x = left;
 
         columns.forEach((column, index) => {
-            pdfText(doc, column.label, x + 2, y + 6, {
-                size: options.headerSize || 6.2,
-                style: "bold",
-                color: [76, 94, 116]
-            });
-
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(options.headerSize || 5.6);
+            doc.setTextColor(76, 94, 116);
+            const labelLines = doc.splitTextToSize(String(column.label || ""), Math.max(8, columnWidths[index] - 4));
+            doc.text(labelLines.slice(0, 2), x + 2, y + 3.6);
             x += columnWidths[index];
         });
 
         y += headerHeight;
     }
 
-    drawHeader();
+    drawRunningHeader(false);
 
-    rows.forEach((row, rowIndex) => {
-        if (y + rowHeight > pageHeight - 19) {
-            pdfPageFooter(doc, doc.internal.getNumberOfPages(), 1);
+    (rows || []).forEach(row => {
+        const cellLines = columns.map((_, index) => {
+            const value = Array.isArray(row) ? row[index] : "";
+            const rawLines = doc.splitTextToSize(
+                String(value ?? "—"),
+                Math.max(7, columnWidths[index] - 4)
+            );
+            return rawLines.slice(0, maxCellLines);
+        });
 
+        const maxLines = Math.max(1, ...cellLines.map(lines => lines.length));
+        const rowHeight = Math.max(minRowHeight, maxLines * lineHeight + 2.2);
+
+        if (y + rowHeight > bottomLimit) {
             doc.addPage();
-            y = 17;
-
-            pdfText(doc, `${title} — CONTINUED`, left, y, {
-                size: 8,
-                style: "bold",
-                color: [16, 46, 86]
-            });
-
-            y += 7;
-            drawHeader();
+            y = 10;
+            drawRunningHeader(true);
+            pageRowIndex = 0;
         }
 
-        if (rowIndex % 2 === 0) {
+        if (pageRowIndex % 2 === 0) {
             pdfRect(doc, left, y, width, rowHeight, [249, 251, 253]);
         }
 
         let x = left;
-
-        row.forEach((value, index) => {
-            const cellWidth = columnWidths[index] - 4;
-
+        columns.forEach((_, index) => {
             doc.setFont("helvetica", "normal");
-            doc.setFontSize(options.fontSize || 6.4);
+            doc.setFontSize(fontSize);
             doc.setTextColor(62, 79, 101);
-
-            const text = String(value ?? "—");
-            const lines = doc.splitTextToSize(text, cellWidth);
-
-            doc.text(
-                lines.slice(0, 1),
-                x + 2,
-                y + 4.8
-            );
-
+            doc.text(cellLines[index], x + 2, y + 3.7);
             x += columnWidths[index];
         });
 
         pdfLine(doc, left, y + rowHeight, left + width, y + rowHeight, [237, 241, 246]);
-
         y += rowHeight;
+        pageRowIndex++;
     });
 
     return y + 9;
@@ -3126,13 +3140,13 @@ function pdfDrawBarChart(doc, title, labels, values, startY, options = {}) {
         ];
 
         doc.setFillColor(...colors[index % colors.length]);
-        doc.rect(x, top + y, Math.max(1, barWidth), height, "F");
+        doc.rect(x, top, Math.max(1, barWidth), height, "F");
 
         pdfText(
             doc,
             String(value),
             x + barWidth / 2,
-            top + y - 2,
+            Math.max(y + 2, top - 2),
             {
                 size: 5.5,
                 align: "center",
@@ -3198,6 +3212,8 @@ function pdfDrawSummary(doc, summary, y) {
 }
 
 function pdfTableDefinitions(reports) {
+    reports = reports || {};
+    const list = key => Array.isArray(reports[key]) ? reports[key] : [];
     return [
         {
             title: "School Performance Ranking",
@@ -3212,7 +3228,7 @@ function pdfTableDefinitions(reports) {
                 { label: "PASS %" }
             ],
             widths: [12, 48, 24, 22, 18, 18, 22, 22],
-            rows: reports.school_ranking.map(item => [
+            rows: list("school_ranking").map(item => [
                 item.rank,
                 item.school,
                 item.candidates,
@@ -3237,7 +3253,7 @@ function pdfTableDefinitions(reports) {
                 { label: "PASS %" }
             ],
             widths: [17, 36, 19, 18, 15, 15, 17, 17, 17],
-            rows: reports.subject_performance.map(item => [
+            rows: list("subject_performance").map(item => [
                 item.subject_code || "—",
                 item.subject,
                 item.candidates,
@@ -3261,7 +3277,7 @@ function pdfTableDefinitions(reports) {
                 { label: "PASS RATE" }
             ],
             widths: [34, 25, 25, 22, 22, 24, 24],
-            rows: reports.gender_analysis.map(item => [
+            rows: list("gender_analysis").map(item => [
                 item.gender,
                 item.candidates,
                 item.recorded,
@@ -3280,7 +3296,7 @@ function pdfTableDefinitions(reports) {
                 { label: "SHARE" }
             ],
             widths: [35, 65, 45, 45],
-            rows: reports.grade_distribution.map(item => [
+            rows: list("grade_distribution").map(item => [
                 item.grade,
                 gradeRanges[item.grade],
                 item.count,
@@ -3300,7 +3316,7 @@ function pdfTableDefinitions(reports) {
                 { label: "PASS RATE" }
             ],
             widths: [10, 40, 39, 20, 17, 17, 23, 23],
-            rows: reports.teacher_overall_performance.map(item => [
+            rows: list("teacher_overall_performance").map(item => [
                 item.rank,
                 item.teacher,
                 item.school,
@@ -3314,26 +3330,32 @@ function pdfTableDefinitions(reports) {
         {
             title: "Teacher Performance by Subject",
             columns: [
+                { label: "RANK" },
                 { label: "TEACHER" },
                 { label: "SCHOOL" },
                 { label: "SUBJECT" },
+                { label: "LEARNERS" },
                 { label: "RESULTS" },
-                { label: "PASSED RESULTS" },
-                { label: "FAILED RESULTS" },
+                { label: "PASSED" },
+                { label: "FAILED" },
                 { label: "AVERAGE %" },
                 { label: "PASS RATE" }
             ],
-            widths: [38, 37, 34, 20, 17, 17, 23, 23],
-            rows: reports.teacher_subject_performance.map(item => [
-                item.teacher,
-                item.school,
-                item.subject_code || item.subject,
-                item.recorded,
-                item.passed,
-                item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
-            ])
+            widths: [10, 32, 32, 25, 17, 17, 15, 15, 20, 20],
+            rows: list("teacher_subject_performance").flatMap(group =>
+                (group.teachers || []).map(item => [
+                    item.rank,
+                    item.teacher,
+                    item.school,
+                    group.subject_code || group.subject,
+                    item.candidates,
+                    item.recorded,
+                    item.passed,
+                    item.failed,
+                    `${item.average_percentage}%`,
+                    `${item.pass_rate}%`
+                ])
+            )
         },
         {
             title: "Academic Year Test Progress",
@@ -3348,7 +3370,7 @@ function pdfTableDefinitions(reports) {
                 { label: "PASS RATE" }
             ],
             widths: [48, 22, 18, 20, 17, 17, 23, 23],
-            rows: reports.academic_year_progress.map(item => [
+            rows: list("academic_year_progress").map(item => [
                 item.name,
                 item.status,
                 item.total_schools,
@@ -3366,107 +3388,48 @@ function pdfTableDefinitions(reports) {
 function addPdfCover(doc) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
+    const summary = currentReport.reports.summary || {};
 
-    pdfRect(doc, 0, 0, pageWidth, pageHeight, [246, 249, 253]);
+    // Landscape A4 cover: all content stays inside the printable page.
+    pdfRect(doc, 0, 0, pageWidth, pageHeight, [247, 249, 252]);
+    pdfRect(doc, 0, 0, pageWidth, 54, [16, 46, 86]);
+    pdfRect(doc, 0, 54, pageWidth, 2, [36, 99, 235]);
 
-    pdfRect(doc, 0, 0, pageWidth, 76, [16, 46, 86]);
-
-    pdfText(doc, "FILA GRADES SYSTEM", 17, 23, {
-        size: 10,
-        style: "bold",
-        color: [190, 214, 240]
+    pdfText(doc, "FILA GRADES SYSTEM", 17, 17, {
+        size: 9, style: "bold", color: [190, 214, 240]
+    });
+    pdfText(doc, "SECTOR ACADEMIC PERFORMANCE REPORT", 17, 34, {
+        size: 20, style: "bold", color: [255, 255, 255]
+    });
+    pdfText(doc, getReportTitle(), 17, 77, {
+        size: 15, style: "bold", color: [16, 46, 86]
+    });
+    pdfText(doc, `ACADEMIC YEAR: ${currentReport.academic_year}`, 17, 91, {
+        size: 9, style: "bold", color: [70, 91, 116]
+    });
+    pdfText(doc, `DATE GENERATED: ${reportDate()}`, pageWidth - 17, 91, {
+        size: 8, color: [105, 122, 143], align: "right"
     });
 
-    pdfText(doc, "SECTOR ACADEMIC", 17, 45, {
-        size: 22,
-        style: "bold",
-        color: [255, 255, 255]
+    pdfLine(doc, 17, 101, pageWidth - 17, 101);
+    pdfText(doc, "EXECUTIVE SUMMARY", 17, 114, {
+        size: 10, style: "bold", color: [16, 46, 86]
     });
 
-    pdfText(doc, "PERFORMANCE REPORT", 17, 58, {
-        size: 22,
-        style: "bold",
-        color: [255, 255, 255]
-    });
+    pdfDrawSummary(doc, summary, 121);
 
-    pdfText(doc, getReportTitle(), 17, 103, {
-        size: 16,
-        style: "bold",
-        color: [16, 46, 86]
-    });
-
-    pdfText(doc, `ACADEMIC YEAR: ${currentReport.academic_year}`, 17, 117, {
-        size: 10,
-        style: "bold",
-        color: [70, 91, 116]
-    });
-
-    pdfText(doc, `DATE GENERATED: ${reportDate()}`, 17, 129, {
-        size: 9,
-        color: [105, 122, 143]
-    });
-
-    pdfLine(doc, 17, 143, pageWidth - 17, 143);
-
-    pdfText(doc, "EXECUTIVE SUMMARY", 17, 158, {
-        size: 11,
-        style: "bold",
-        color: [16, 46, 86]
-    });
-
-    let y = pdfDrawSummary(
-        doc,
-        currentReport.reports.summary,
-        166
-    );
-
-    const summary = currentReport.reports.summary;
-
-    y += 8;
-
-    const notes = [
-        `Total tests included: ${summary.total_tests}`,
-        `Participating schools: ${summary.total_schools}`,
-        `Unique learners assessed: ${formatNumber(summary.total_candidates)}`,
-        `Learners with overall percentage of 50% or above: ${formatNumber(summary.total_passed)}`,
-        `Learners with overall percentage below 50%: ${formatNumber(summary.total_failed)}`,
-        `Average learner overall percentage: ${summary.average_percentage}%`,
-        `Overall learner pass rate: ${summary.pass_rate}%`
-    ];
-
-    notes.forEach(note => {
-        pdfText(doc, "•", 20, y, {
-            size: 9,
-            color: [36, 99, 235]
-        });
-
-        pdfText(doc, note, 26, y, {
-            size: 9,
-            color: [65, 82, 105]
-        });
-
-        y += 9;
-    });
-
-    pdfRoundedRect(
-        doc,
-        17,
-        pageHeight - 44,
-        pageWidth - 34,
-        24,
-        [231, 239, 248]
-    );
-
+    pdfRoundedRect(doc, 17, 181, pageWidth - 34, 15, [231, 239, 248]);
     pdfText(
         doc,
-        "Learner overall percentage is calculated from total marks obtained divided by total possible marks across the selected report scope.",
+        "Method: each learner is counted once overall. Overall percentage is total marks obtained divided by total possible marks across the selected report scope. A pass is 50% or above.",
         22,
-        pageHeight - 30,
-        {
-            size: 7.5,
-            color: [65, 86, 111]
-        }
+        190,
+        { size: 7, color: [65, 86, 111] }
     );
+
+    pdfText(doc, "CONFIDENTIAL • FOR AUTHORISED EDUCATION USE", pageWidth - 17, pageHeight - 7, {
+        size: 6.5, style: "bold", color: [120, 134, 152], align: "right"
+    });
 }
 
 async function downloadPDF() {
@@ -3492,6 +3455,13 @@ async function downloadPDF() {
             unit: "mm",
             format: "a4",
             compress: true
+        });
+
+        doc.setProperties({
+            title: `${getReportTitle()} - ${currentReport.academic_year}`,
+            subject: "Sector academic performance report",
+            author: "Fila Grades System",
+            creator: "Fila Grades System"
         });
 
         addPdfCover(doc);
