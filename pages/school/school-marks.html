@@ -1267,6 +1267,8 @@ updateReportCardsButton(test);
     // Determine whether this test has been closed.
     const isClosed =
         String(test.status || "").trim().toLowerCase() === "closed";
+    const isSectorTest =
+    test.creator_role === "sector_admin";
 
     let classes = [...(test.classes || [])];
 
@@ -1752,6 +1754,7 @@ window.filaClassResultsForDownload[classIndex] = {
                     <thead>
                         <tr>
                             <th>Position</th>
+                            ${isSectorTest ? "<th>Position in All</th>" : ""}
                             <th>Student Name</th>
                             <th>Gender</th>
 
@@ -1783,12 +1786,19 @@ window.filaClassResultsForDownload[classIndex] = {
 
             html += `
                 <tr>
-                    <td>${student.complete ? index + 1 : "—"}</td>
+                   <td>${student.complete ? index + 1 : "—"}</td>
 
-                    <td class="student-name">
-                        ${escapeHTML(student.name)}
-                    </td>
+${isSectorTest ? `
+    <td>
+        ${student.complete && student.sector_position != null
+            ? student.sector_position
+            : "—"}
+    </td>
+` : ""}
 
+<td class="student-name">
+    ${escapeHTML(student.name)}
+</td>
                     <td>
                         ${escapeHTML(student.gender || "Not recorded")}
                     </td>
@@ -1833,7 +1843,7 @@ window.filaClassResultsForDownload[classIndex] = {
         if (students.length === 0) {
             html += `
                 <tr>
-                    <td colspan="${subjects.length + 6}">
+                    <td colspan="${subjects.length + (isSectorTest ? 7 : 6)}">
                         No active learners registered in this class.
                     </td>
                 </tr>
@@ -2286,6 +2296,11 @@ window.downloadClassResults = function(classIndex) {
     const subjects = data.subjects || [];
     const students = data.students || [];
 
+    // Show the extra column only for Sector Admin tests.
+    const isSectorTest =
+        data.isSectorTest === true ||
+        data.creator_role === "sector_admin";
+
     const subjectHeaders = subjects.map(subject => {
 
         const code =
@@ -2326,6 +2341,11 @@ window.downloadClassResults = function(classIndex) {
             ? index + 1
             : "—";
 
+        const sectorPosition =
+            student.complete && student.sector_position != null
+                ? student.sector_position
+                : "—";
+
         const total = student.complete
             ? `${formatNumber(student.total)} / ${formatNumber(student.maximum)}`
             : "—";
@@ -2339,6 +2359,10 @@ window.downloadClassResults = function(classIndex) {
         return `
             <tr>
                 <td>${position}</td>
+
+                ${isSectorTest ? `
+                    <td>${sectorPosition}</td>
+                ` : ""}
 
                 <td class="student-name">
                     ${escapeHTML(student.name || "")}
@@ -2363,7 +2387,7 @@ window.downloadClassResults = function(classIndex) {
     const emptyMessage = students.length === 0
         ? `
             <tr>
-                <td colspan="${subjects.length + 6}">
+                <td colspan="${subjects.length + (isSectorTest ? 7 : 6)}">
                     No active learners registered in this class.
                 </td>
             </tr>
@@ -2546,6 +2570,11 @@ window.downloadClassResults = function(classIndex) {
                 <thead>
                     <tr>
                         <th>Position</th>
+
+                        ${isSectorTest ? `
+                            <th>Position in All</th>
+                        ` : ""}
+
                         <th>Student Name</th>
                         <th>Gender</th>
 
@@ -2591,6 +2620,8 @@ window.downloadClassResults = function(classIndex) {
     printWindow.document.write(pdfHTML);
     printWindow.document.close();
 };
+
+
 
 /* =====================================================
    LOGOUT
