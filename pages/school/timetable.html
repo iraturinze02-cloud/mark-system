@@ -332,6 +332,76 @@ button, input, select { font: inherit; }
     font-size: 11px;
 }
 
+.bulk-config {
+    border: 1px solid #bfdbfe;
+    background: #f8fbff;
+    border-radius: 11px;
+    padding: 16px;
+    margin-bottom: 18px;
+}
+
+.bulk-config h3 {
+    margin: 0 0 6px;
+    color: var(--primary-dark);
+    font-size: 13px;
+}
+
+.bulk-config > p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.bulk-form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+.bulk-day-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.bulk-day-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bulk-day-option input {
+    accent-color: var(--primary);
+    width: 14px;
+    height: 14px;
+}
+
+.bulk-day-option:has(input:checked) {
+    border-color: #7da7d8;
+    background: #eff6ff;
+    color: var(--primary-dark);
+}
+
+.bulk-day-option.disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.bulk-day-field {
+    grid-column: 1 / -1;
+}
+
 .range-list {
     display: flex;
     flex-direction: column;
@@ -584,6 +654,7 @@ button, input, select { font: inherit; }
     .activity-form {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .bulk-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     .preview-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -600,6 +671,7 @@ button, input, select { font: inherit; }
     .panel-body { padding: 15px; }
     .panel-header { padding: 16px; }
     .activity-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bulk-form-grid { grid-template-columns: 1fr 1fr; }
     .activity-item { grid-template-columns: 1fr 1fr; }
     .preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .footer-actions { flex-wrap: wrap; }
@@ -608,6 +680,7 @@ button, input, select { font: inherit; }
 
 @media(max-width: 420px) {
     .activity-form { grid-template-columns: 1fr; }
+    .bulk-form-grid { grid-template-columns: 1fr; }
     .range-fields { grid-template-columns: 1fr 1fr; }
     .role-label { font-size: 9px; }
 }
@@ -808,8 +881,21 @@ button, input, select { font: inherit; }
                 <div><h2>Curricular Schedule</h2><p>Configure the time ranges for normal academic lessons. Period duration may differ by day.</p></div>
             </div>
             <section class="panel">
-                <div class="panel-header"><div><h2>Daily Curricular Time Ranges</h2><p>Add one or more curricular ranges for each operating day.</p></div></div>
-                <div class="panel-body"><div class="days-grid" id="curricularDaysGrid"></div></div>
+                <div class="panel-header"><div><h2>Daily Curricular Time Ranges</h2><p>Apply an identical curricular time range to several days at once, or configure individual days below.</p></div></div>
+                <div class="panel-body">
+                    <div class="bulk-config">
+                        <h3><i class="fas fa-layer-group"></i> Apply one range to multiple days</h3>
+                        <p>Select the operating days that share the same curricular schedule. The range will be added separately to each selected day.</p>
+                        <div class="bulk-form-grid">
+                            <div class="field"><label for="bulkCurricularStart">START TIME</label><input class="control" type="time" id="bulkCurricularStart" value="08:00"></div>
+                            <div class="field"><label for="bulkCurricularEnd">END TIME</label><input class="control" type="time" id="bulkCurricularEnd" value="10:00"></div>
+                            <div class="field"><label for="bulkCurricularDuration">PERIOD DURATION (MINUTES)</label><input class="control" type="number" id="bulkCurricularDuration" min="15" max="180" step="5" value="40"></div>
+                            <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="applyBulkCurricularBtn"><i class="fas fa-check"></i> Apply to selected days</button></div>
+                            <div class="field bulk-day-field"><label>SELECT DAYS</label><div class="bulk-day-picker" id="bulkCurricularDays"></div></div>
+                        </div>
+                    </div>
+                    <div class="days-grid" id="curricularDaysGrid"></div>
+                </div>
             </section>
         </section>
 
@@ -838,10 +924,10 @@ button, input, select { font: inherit; }
                     <div class="activity-form">
                         <div class="field"><label for="activityTitle">ACTIVITY NAME</label><input class="control" id="activityTitle" maxlength="120" placeholder="e.g. Morning Assembly"></div>
                         <div class="field"><label for="activityType">ACTIVITY TYPE</label><select class="control" id="activityType"><option value="assembly">Assembly</option><option value="break">Break</option><option value="lunch">Lunch</option><option value="sports">Sports</option><option value="other">Other</option></select></div>
-                        <div class="field"><label for="activityDay">DAY</label><select class="control" id="activityDay"></select></div>
                         <div class="field"><label for="activityStart">START TIME</label><input class="control" type="time" id="activityStart" value="10:00"></div>
                         <div class="field"><label for="activityEnd">END TIME</label><input class="control" type="time" id="activityEnd" value="10:30"></div>
-                        <button class="btn btn-primary" id="addActivityBtn" type="button"><i class="fas fa-plus"></i> Add</button>
+                        <button class="btn btn-primary" id="addActivityBtn" type="button"><i class="fas fa-plus"></i> Add to selected days</button>
+                        <div class="field" style="grid-column:1/-1"><label>SELECT DAYS (YOU CAN CHOOSE MORE THAN ONE)</label><div class="bulk-day-picker" id="activityDays"></div></div>
                     </div>
                     <div class="settings-note">Activities added here apply to all classes. Their times must not overlap lesson time ranges.</div>
                 </div>
@@ -1394,18 +1480,30 @@ function minutesToTime(value) {
    ACTIVITY DAY OPTIONS
 ===================================================== */
 
-function renderActivityDayOptions() {
+function renderDayCheckboxes(targetId, namePrefix) {
     const enabledDays = state.days.filter(day => day.isEnabled);
+    const target = $(targetId);
 
-    $("activityDay").innerHTML = enabledDays.length
+    target.innerHTML = enabledDays.length
         ? enabledDays.map(day => `
-            <option value="${day.dayOfWeek}">
+            <label class="bulk-day-option">
+                <input type="checkbox" name="${namePrefix}" value="${day.dayOfWeek}">
                 ${escapeHTML(day.dayName)}
-            </option>
+            </label>
         `).join("")
-        : '<option value="">Enable an operating day first</option>';
+        : '<span class="settings-note">Enable at least one operating day first.</span>';
+}
 
-    $("addActivityBtn").disabled = enabledDays.length === 0;
+function renderActivityDayOptions() {
+    renderDayCheckboxes("activityDays", "activityDayChoice");
+    renderDayCheckboxes("bulkCurricularDays", "bulkCurricularDayChoice");
+    $("addActivityBtn").disabled = !state.days.some(day => day.isEnabled);
+    $("applyBulkCurricularBtn").disabled = !state.days.some(day => day.isEnabled);
+}
+
+function selectedDays(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`))
+        .map(input => Number(input.value));
 }
 
 /* =====================================================
@@ -1463,7 +1561,7 @@ function renderActivities() {
 function addActivity() {
     const title = $("activityTitle").value.trim();
     const activityType = $("activityType").value;
-    const dayOfWeek = Number($("activityDay").value);
+    const dayOfWeeks = selectedDays("activityDayChoice");
     const startTime = $("activityStart").value;
     const endTime = $("activityEnd").value;
 
@@ -1473,34 +1571,102 @@ function addActivity() {
         return;
     }
 
-    if (!dayOfWeek) {
-        showToast("Select an operating day.", "warning");
+    if (!dayOfWeeks.length) {
+        showToast("Select at least one operating day.", "warning");
         return;
     }
 
-    if (
-        !startTime ||
-        !endTime ||
-        timeToMinutes(endTime) <= timeToMinutes(startTime)
-    ) {
+    if (!startTime || !endTime || timeToMinutes(endTime) <= timeToMinutes(startTime)) {
         showToast("Enter a valid activity time range.", "warning");
         return;
     }
 
-    state.activities.push({
-        title,
-        activityType,
-        dayOfWeek,
-        startTime,
-        endTime,
-        appliesToAll: true
+    const disabledSelection = dayOfWeeks.some(dayId =>
+        !state.days.some(day => day.dayOfWeek === dayId && day.isEnabled)
+    );
+    if (disabledSelection) {
+        showToast("Activities can only be added to enabled operating days.", "warning");
+        return;
+    }
+
+    dayOfWeeks.forEach(dayOfWeek => {
+        state.activities.push({
+            title,
+            activityType,
+            dayOfWeek,
+            startTime,
+            endTime,
+            appliesToAll: true
+        });
     });
 
     $("activityTitle").value = "";
+    document.querySelectorAll('input[name="activityDayChoice"]').forEach(input => input.checked = false);
 
     renderActivities();
     renderPreview();
     markUnsaved();
+    showToast(`${title} added to ${dayOfWeeks.length} day${dayOfWeeks.length === 1 ? "" : "s"}.`, "success");
+}
+
+function applyBulkCurricularRange() {
+    const dayOfWeeks = selectedDays("bulkCurricularDayChoice");
+    const startTime = $("bulkCurricularStart").value;
+    const endTime = $("bulkCurricularEnd").value;
+    const periodMinutes = Number($("bulkCurricularDuration").value);
+
+    if (!dayOfWeeks.length) {
+        showToast("Select at least one operating day for this range.", "warning");
+        return;
+    }
+
+    if (!startTime || !endTime || timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+        showToast("Enter a valid curricular time range.", "warning");
+        return;
+    }
+
+    if (!Number.isInteger(periodMinutes) || periodMinutes < 15 || periodMinutes > 180) {
+        showToast("Period duration must be between 15 and 180 minutes.", "warning");
+        return;
+    }
+
+    if ((timeToMinutes(endTime) - timeToMinutes(startTime)) % periodMinutes !== 0) {
+        showToast("The selected time range must divide exactly into complete periods.", "warning");
+        return;
+    }
+
+    for (const dayOfWeek of dayOfWeeks) {
+        const day = state.days.find(item => item.dayOfWeek === dayOfWeek && item.isEnabled);
+        if (!day) {
+            showToast("Only enabled operating days can receive curricular ranges.", "warning");
+            return;
+        }
+        const overlaps = day.ranges.some(range => {
+            const existingStart = timeToMinutes(range.startTime);
+            const existingEnd = timeToMinutes(range.endTime);
+            return timeToMinutes(startTime) < existingEnd && timeToMinutes(endTime) > existingStart;
+        });
+        if (overlaps) {
+            showToast(`${day.dayName} already has a time range that overlaps this range. No days were changed.`, "warning");
+            return;
+        }
+    }
+
+    dayOfWeeks.forEach(dayOfWeek => {
+        const day = state.days.find(item => item.dayOfWeek === dayOfWeek);
+        day.ranges.push({
+            category: "curricular",
+            startTime,
+            endTime,
+            periodMinutes
+        });
+    });
+
+    document.querySelectorAll('input[name="bulkCurricularDayChoice"]').forEach(input => input.checked = false);
+    renderCategoryDays("curricular", "curricularDaysGrid");
+    renderPreview();
+    markUnsaved();
+    showToast(`Curricular range applied to ${dayOfWeeks.length} day${dayOfWeeks.length === 1 ? "" : "s"}.`, "success");
 }
 
 /* =====================================================
@@ -1685,6 +1851,7 @@ function updateRangeFromControl(control) {
 ===================================================== */
 
 $("addActivityBtn").addEventListener("click", addActivity);
+$("applyBulkCurricularBtn").addEventListener("click", applyBulkCurricularRange);
 
 $("activityList").addEventListener("click", event => {
     const button = event.target.closest("[data-action]");
