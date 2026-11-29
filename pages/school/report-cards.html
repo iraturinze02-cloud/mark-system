@@ -1196,33 +1196,7 @@ test.classes.forEach(classItem => {
         totalStudents++;
     });
 });
-        /* ---------------------------------------------
-           SECOND PASS: SECTOR POSITIONS
-        --------------------------------------------- */
-
-        if (sectorTest) {
-            sectorStudentsByClass.forEach(students => {
-                const sectorPerformance = new Map();
-
-                students.forEach(student => {
-                    sectorPerformance.set(
-                        student.id,
-                        performanceByStudent.get(student.id)
-                    );
-                });
-
-                assignPositions(students, sectorPerformance);
-
-                students.forEach(student => {
-                    const result =
-                        performanceByStudent.get(student.id);
-
-                    result.sectorPosition =
-                        sectorPerformance.get(student.id).position;
-                });
-            });
-        }
-
+        
         /* ---------------------------------------------
            BUILD REPORT CARDS
         --------------------------------------------- */
