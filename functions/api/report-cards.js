@@ -10,7 +10,7 @@ import {
    SCHOOL REPORT CARDS API
 
    ACCESS:
-   - School admin only.
+   - School Admin only.
 
    SECTOR-ADMIN-CREATED TEST:
    - Load participating schools in the admin's sector.
@@ -20,11 +20,12 @@ import {
    - Return report cards only for the admin's school.
 
    SCHOOL-ADMIN-CREATED TEST:
-   - Load only the creator's school.
+   - Load only the admin's school.
    - Calculate school positions only.
 
    IMPORTANT:
-   - Report cards can only be generated after test closure.
+   - Only CLOSED tests can generate report cards.
+   - Other schools' student records are never returned.
 ===================================================== */
 
 
@@ -61,6 +62,7 @@ function calculatePerformance(student, subjects) {
     }
 
     if (!complete || maximum <= 0) {
+
         return {
             complete: false,
             total: null,
@@ -94,9 +96,11 @@ function assignRanks(students, performanceMap) {
 
     const eligible = students
         .filter(student => {
+
             const result = performanceMap.get(student.id);
 
             return result && result.complete;
+
         })
         .slice()
         .sort((a, b) => {
@@ -163,6 +167,7 @@ export async function onRequestGet(context) {
         }, 403);
     }
 
+
     /* ---------------------------------------------
        VALIDATE TEST ID
     --------------------------------------------- */
@@ -179,14 +184,19 @@ export async function onRequestGet(context) {
         }, 400);
     }
 
+
     let client;
 
     try {
 
         client = await connectDB(context);
 
+
         /* ---------------------------------------------
            4. VERIFY TEST ACCESS AND CREATOR
+
+           IMPORTANT:
+           users table uses the "name" column.
         --------------------------------------------- */
 
         const testResult = await client.query(
@@ -200,7 +210,7 @@ export async function onRequestGet(context) {
                 t.sector_id,
                 t.school_id,
 
-                creator.full_name AS creator_name,
+                creator.name AS creator_name,
                 creator.role AS creator_role
 
             FROM tests t
@@ -220,6 +230,7 @@ export async function onRequestGet(context) {
                         AND EXISTS (
                             SELECT 1
                             FROM test_classes own_tc
+
                             WHERE own_tc.test_id = t.id
                               AND own_tc.school_id = $3
                         )
@@ -229,6 +240,7 @@ export async function onRequestGet(context) {
 
                     (
                         creator.role = 'school_admin'
+
                         AND t.school_id = $3
                     )
 
@@ -239,6 +251,7 @@ export async function onRequestGet(context) {
             [testId, sectorId, schoolId]
         );
 
+
         if (testResult.rows.length === 0) {
 
             return json({
@@ -247,7 +260,9 @@ export async function onRequestGet(context) {
             }, 404);
         }
 
+
         const test = testResult.rows[0];
+
 
         /* ---------------------------------------------
            5. VERIFY TEST CREATOR
@@ -267,11 +282,9 @@ export async function onRequestGet(context) {
             }, 403);
         }
 
+
         /* ---------------------------------------------
            6. REQUIRE TEST CLOSURE
-
-           Report cards must not be generated while
-           marks are still being recorded.
         --------------------------------------------- */
 
         const testStatus = String(
@@ -285,26 +298,29 @@ export async function onRequestGet(context) {
                 code: "TEST_NOT_CLOSED",
                 message:
                     "This test is still open. Please wait for the test to be closed before generating report cards.",
+
                 test: {
                     id: String(test.id),
                     name: test.test_name,
                     status: test.status
                 }
+
             }, 409);
         }
 
+
         /* ---------------------------------------------
-           7. LOAD PARTICIPATING SCHOOL RESULTS
+           7. SELECT PARTICIPATING SCHOOLS
 
            Sector test:
-           Load all participating schools in the
-           admin's sector.
+           Only participating schools in this sector.
 
            School test:
-           Load only the creator's school.
+           Only this school.
         --------------------------------------------- */
 
         let schoolCondition = "";
+
         const parameters = [testId];
 
         if (isSectorTest) {
@@ -313,6 +329,7 @@ export async function onRequestGet(context) {
                 EXISTS (
                     SELECT 1
                     FROM schools scope_school
+
                     WHERE scope_school.id = tc.school_id
                       AND scope_school.sector_id = $2
                 )
@@ -328,6 +345,16 @@ export async function onRequestGet(context) {
 
             parameters.push(schoolId);
         }
+
+
+        /* ---------------------------------------------
+           8. LOAD STUDENTS, SUBJECTS AND MARKS
+
+           For sector tests, all participating schools
+           are loaded internally for ranking.
+
+           Only this school's records are returned later.
+        --------------------------------------------- */
 
         const result = await client.query(
             `
@@ -398,8 +425,9 @@ export async function onRequestGet(context) {
             parameters
         );
 
+
         /* ---------------------------------------------
-           8. ORGANIZE ALL PARTICIPATING SCHOOLS
+           9. ORGANIZE PARTICIPATING SCHOOL DATA
         --------------------------------------------- */
 
         const classesMap = new Map();
@@ -409,24 +437,31 @@ export async function onRequestGet(context) {
             const classKey =
                 `${row.school_id}_${row.class_id}`;
 
+
             if (!classesMap.has(classKey)) {
 
                 classesMap.set(classKey, {
 
                     school_id: String(row.school_id),
+
                     school_name: row.school_name,
 
                     class_id: String(row.class_id),
+
                     class_name: row.class_name,
+
                     class_level: row.class_level,
 
                     subjects: [],
+
                     students: []
 
                 });
             }
 
+
             const classItem = classesMap.get(classKey);
+
 
             /* -----------------------------------------
                SUBJECTS
@@ -443,12 +478,16 @@ export async function onRequestGet(context) {
                 classItem.subjects.push({
 
                     id: subjectId,
+
                     name: row.subject_name,
+
                     code: row.subject_code,
+
                     maximum_mark: Number(row.maximum_mark)
 
                 });
             }
+
 
             /* -----------------------------------------
                STUDENTS
@@ -458,18 +497,22 @@ export async function onRequestGet(context) {
                 continue;
             }
 
+
             const studentId = String(row.student_id);
 
             let student = classItem.students.find(
                 item => item.id === studentId
             );
 
+
             if (!student) {
 
                 student = {
 
                     id: studentId,
+
                     name: row.student_name,
+
                     student_code: row.student_code,
 
                     marks: {}
@@ -479,18 +522,21 @@ export async function onRequestGet(context) {
                 classItem.students.push(student);
             }
 
+
             student.marks[subjectId] =
                 row.score === null
                     ? null
                     : Number(row.score);
         }
 
+
         const allClasses = Array.from(
             classesMap.values()
         );
 
+
         /* ---------------------------------------------
-           9. CALCULATE SCHOOL POSITIONS
+           10. CALCULATE SCHOOL POSITIONS
 
            Each school's students are ranked separately
            within their respective classes.
@@ -500,44 +546,56 @@ export async function onRequestGet(context) {
 
             const performanceMap = new Map();
 
+
             for (const student of classItem.students) {
 
                 performanceMap.set(
+
                     student.id,
+
                     calculatePerformance(
                         student,
                         classItem.subjects
                     )
+
                 );
             }
+
 
             assignRanks(
                 classItem.students,
                 performanceMap
             );
 
+
             for (const student of classItem.students) {
 
                 const performance =
                     performanceMap.get(student.id);
+
 
                 student.school_position =
                     performance.position;
 
                 student.sector_position = null;
 
-                student.total = performance.total;
+                student.total =
+                    performance.total;
 
-                student.maximum = performance.maximum;
+                student.maximum =
+                    performance.maximum;
 
-                student.percentage = performance.percentage;
+                student.percentage =
+                    performance.percentage;
 
-                student.complete = performance.complete;
+                student.complete =
+                    performance.complete;
             }
         }
 
+
         /* ---------------------------------------------
-           10. CALCULATE SECTOR POSITIONS
+           11. CALCULATE SECTOR POSITIONS
 
            Only sector-admin-created tests receive
            sector positions.
@@ -550,41 +608,57 @@ export async function onRequestGet(context) {
 
             const sectorGroups = new Map();
 
+
             for (const classItem of allClasses) {
 
                 const classKey = String(
                     classItem.class_id
                 );
 
+
                 if (!sectorGroups.has(classKey)) {
+
                     sectorGroups.set(classKey, []);
+
                 }
+
 
                 sectorGroups.get(classKey).push(
                     ...classItem.students
                 );
             }
 
+
             for (const students of sectorGroups.values()) {
 
                 const performanceMap = new Map();
 
+
                 for (const student of students) {
 
                     performanceMap.set(
+
                         student.id,
+
                         {
+
                             complete: student.complete,
+
                             percentage: student.percentage,
+
                             position: null
+
                         }
+
                     );
                 }
+
 
                 assignRanks(
                     students,
                     performanceMap
                 );
+
 
                 for (const student of students) {
 
@@ -596,22 +670,44 @@ export async function onRequestGet(context) {
             }
         }
 
+
         /* ---------------------------------------------
-           11. RETURN ONLY THIS SCHOOL'S REPORT CARDS
+           12. RETURN ONLY THIS SCHOOL'S REPORT CARDS
 
            Other participating schools are used only
-           for sector ranking.
+           for calculating sector positions.
 
            Their student records are not returned.
         --------------------------------------------- */
 
         const ownClasses = allClasses.filter(
+
             classItem =>
+
                 String(classItem.school_id) === schoolId
+
         );
 
+
         /* ---------------------------------------------
-           12. RETURN RESPONSE
+           13. CHECK REPORT DATA
+        --------------------------------------------- */
+
+        if (ownClasses.length === 0) {
+
+            return json({
+
+                success: false,
+
+                message:
+                    "No participating classes or students were found for your school."
+
+            }, 404);
+        }
+
+
+        /* ---------------------------------------------
+           14. RETURN RESPONSE
         --------------------------------------------- */
 
         return json({
@@ -639,12 +735,15 @@ export async function onRequestGet(context) {
             },
 
             school: {
+
                 id: schoolId
+
             },
 
             classes: ownClasses
 
         });
+
 
     } catch (error) {
 
@@ -654,14 +753,19 @@ export async function onRequestGet(context) {
         );
 
         return json({
+
             success: false,
+
             message: "Unable to generate report cards."
+
         }, 500);
 
     } finally {
 
         if (client) {
+
             await client.end().catch(() => {});
+
         }
     }
 }
