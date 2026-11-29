@@ -13,11 +13,11 @@ import {
    - School Admin only.
 
    SECTOR-ADMIN-CREATED TEST:
-   - Load participating schools in the admin's sector.
+   - Verify the School Admin's sector using schools table.
+   - Load participating schools in that sector.
    - Calculate school positions.
-   - Calculate sector positions by comparing the same
-     class across participating schools.
-   - Return report cards only for the admin's school.
+   - Calculate sector positions.
+   - Return only the logged-in school's report cards.
 
    SCHOOL-ADMIN-CREATED TEST:
    - Load only the admin's school.
@@ -147,7 +147,9 @@ function assignRanks(students, performanceMap) {
 export async function onRequestGet(context) {
 
     /* ---------------------------------------------
-       AUTHENTICATION
+       3.1 AUTHENTICATION
+
+       Only School Admins can access this API.
     --------------------------------------------- */
 
     const auth = await authenticateRole(context, [
@@ -157,26 +159,15 @@ export async function onRequestGet(context) {
     if (auth.error) return auth.error;
 
 
-    /*
-       IMPORTANT:
-       Convert missing sectorId to null, not "".
-       PostgreSQL BIGINT columns cannot accept "".
-    */
+    /* ---------------------------------------------
+       3.2 GET SCHOOL ID FROM AUTHENTICATION
+    --------------------------------------------- */
 
     const schoolId =
         auth.schoolId !== null &&
         auth.schoolId !== undefined
             ? String(auth.schoolId).trim()
             : "";
-
-    const rawSectorId =
-        auth.sectorId !== null &&
-        auth.sectorId !== undefined
-            ? String(auth.sectorId).trim()
-            : "";
-
-    const sectorId = rawSectorId || null;
-
 
     if (!schoolId || !/^\d+$/.test(schoolId)) {
 
@@ -188,7 +179,7 @@ export async function onRequestGet(context) {
 
 
     /* ---------------------------------------------
-       VALIDATE TEST ID
+       3.3 VALIDATE TEST ID
     --------------------------------------------- */
 
     const url = new URL(context.request.url);
@@ -212,9 +203,62 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           4. VERIFY TEST ACCESS AND CREATOR
+           4. GET THE SCHOOL'S OFFICIAL SECTOR ID
 
-           users table uses full_name, NOT name.
+           IMPORTANT:
+           schools.sector_id is the authoritative source.
+
+           We do not depend on users.sector_id because
+           School Admin accounts may have sector_id NULL.
+        --------------------------------------------- */
+
+        const schoolResult = await client.query(
+            `
+            SELECT
+                id,
+                school_name,
+                sector_id
+
+            FROM schools
+
+            WHERE id = $1
+
+            LIMIT 1
+            `,
+            [schoolId]
+        );
+
+
+        if (schoolResult.rows.length === 0) {
+
+            return json({
+                success: false,
+                message: "Your linked school could not be found."
+            }, 404);
+        }
+
+
+        const schoolRecord = schoolResult.rows[0];
+
+
+        const rawSectorId =
+            schoolRecord.sector_id !== null &&
+            schoolRecord.sector_id !== undefined
+                ? String(schoolRecord.sector_id).trim()
+                : "";
+
+        const sectorId = rawSectorId || null;
+
+
+        /* ---------------------------------------------
+           5. VERIFY TEST ACCESS AND CREATOR
+
+           Sector Admin test:
+           - School's official sector must match test sector.
+           - School must participate in the test.
+
+           School Admin test:
+           - Test must belong to this school.
         --------------------------------------------- */
 
         const testResult = await client.query(
@@ -284,7 +328,7 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           5. VERIFY TEST CREATOR
+           6. VERIFY TEST CREATOR
         --------------------------------------------- */
 
         const isSectorTest =
@@ -302,23 +346,18 @@ export async function onRequestGet(context) {
         }
 
 
-        /*
-           A sector-created test requires the School Admin
-           to have a valid sector ID.
-        */
-
         if (isSectorTest && !sectorId) {
 
             return json({
                 success: false,
                 message:
-                    "Your account is not linked to a sector. Contact your administrator."
+                    "Your school is not linked to a sector. Contact your administrator."
             }, 403);
         }
 
 
         /* ---------------------------------------------
-           6. REQUIRE TEST CLOSURE
+           7. REQUIRE TEST CLOSURE
         --------------------------------------------- */
 
         const testStatus = String(
@@ -344,13 +383,14 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           7. SELECT PARTICIPATING SCHOOLS
+           8. SELECT PARTICIPATING SCHOOLS
 
            Sector test:
-           Only participating schools in this sector.
+           Load participating schools belonging to the
+           School Admin's official sector.
 
            School test:
-           Only this school.
+           Load only the School Admin's school.
         --------------------------------------------- */
 
         let schoolCondition = "";
@@ -382,13 +422,14 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           8. LOAD STUDENTS, SUBJECTS AND MARKS
+           9. LOAD STUDENTS, SUBJECTS AND MARKS
 
            Sector test:
-           All participating schools are loaded internally
-           for ranking.
+           All participating schools in the sector are
+           loaded internally for ranking.
 
-           Only this school's records are returned later.
+           Their student records will NOT be returned
+           to the logged-in School Admin.
         --------------------------------------------- */
 
         const result = await client.query(
@@ -462,7 +503,7 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           9. ORGANIZE PARTICIPATING SCHOOL DATA
+           10. ORGANIZE PARTICIPATING SCHOOL DATA
         --------------------------------------------- */
 
         const classesMap = new Map();
@@ -571,10 +612,10 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           10. CALCULATE SCHOOL POSITIONS
+           11. CALCULATE SCHOOL POSITIONS
 
-           Each school's students are ranked separately
-           within their respective classes.
+           Students are ranked separately within each
+           school's respective classes.
         --------------------------------------------- */
 
         for (const classItem of allClasses) {
@@ -630,13 +671,13 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           11. CALCULATE SECTOR POSITIONS
+           12. CALCULATE SECTOR POSITIONS
 
            Only sector-admin-created tests receive
            sector positions.
 
-           Students are compared with students in the
-           same class across participating schools.
+           Students are compared against students in
+           the same class across participating schools.
         --------------------------------------------- */
 
         if (isSectorTest) {
@@ -707,7 +748,7 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           12. RETURN ONLY THIS SCHOOL'S REPORT CARDS
+           13. RETURN ONLY THIS SCHOOL'S REPORT CARDS
 
            Other participating schools are used only
            for calculating sector positions.
@@ -725,7 +766,7 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           13. CHECK REPORT DATA
+           14. CHECK REPORT DATA
         --------------------------------------------- */
 
         if (ownClasses.length === 0) {
@@ -742,7 +783,7 @@ export async function onRequestGet(context) {
 
 
         /* ---------------------------------------------
-           14. RETURN RESPONSE
+           15. RETURN RESPONSE
         --------------------------------------------- */
 
         return json({
@@ -771,7 +812,11 @@ export async function onRequestGet(context) {
 
             school: {
 
-                id: schoolId
+                id: schoolId,
+
+                name: schoolRecord.school_name,
+
+                sector_id: sectorId
 
             },
 
