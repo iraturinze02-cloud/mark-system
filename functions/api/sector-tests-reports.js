@@ -335,29 +335,7 @@ async function getSectorTest(client, testId, sectorId) {
         FROM tests t
 
         WHERE t.id = $1
-
-          AND (
-                t.sector_id = $2
-
-                OR EXISTS (
-                    SELECT 1
-                    FROM test_schools ts
-                    INNER JOIN schools s
-                        ON s.id = ts.school_id
-                    WHERE ts.test_id = t.id
-                      AND s.sector_id = $2
-                )
-
-                OR (
-                    t.school_id IS NOT NULL
-                    AND EXISTS (
-                        SELECT 1
-                        FROM schools s
-                        WHERE s.id = t.school_id
-                          AND s.sector_id = $2
-                    )
-                )
-          )
+          AND t.sector_id = $2
 
         LIMIT 1
         `,
@@ -385,6 +363,10 @@ async function getAcademicYears(client, sectorId) {
             COUNT(DISTINCT ts.school_id) AS total_schools
 
         FROM test_schools ts
+
+        INNER JOIN tests t
+            ON t.id = ts.test_id
+           AND t.sector_id = $1
 
         INNER JOIN schools s
             ON s.id = ts.school_id
@@ -443,7 +425,8 @@ async function getAcademicYearTests(
             ON ay.id = ts.academic_year_id
            AND ay.school_id = ts.school_id
 
-        WHERE ay.year_name = $2
+        WHERE t.sector_id = $1
+          AND ay.year_name = $2
 
         GROUP BY
             t.id,
@@ -621,7 +604,7 @@ async function getResultRows(
             LIMIT 1
         ) latest_mark ON TRUE
 
-        WHERE 1 = 1
+        WHERE t.sector_id = $1
           ${testCondition}
 
         ORDER BY
@@ -844,7 +827,7 @@ async function getTeacherRows(
             LIMIT 1
         ) latest_mark ON TRUE
 
-        WHERE 1 = 1
+        WHERE t.sector_id = $1
           ${testCondition}
 
         ORDER BY
