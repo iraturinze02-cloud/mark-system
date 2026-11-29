@@ -1412,16 +1412,36 @@ function escapeHTML(value) {
     })[char]);
 }
 
+function toFiniteNumber(value) {
+    if (value === null || value === undefined || value === "") {
+        return null;
+    }
+
+    const normalized = typeof value === "string"
+        ? value.replace(/,/g, "").replace(/%/g, "").trim()
+        : value;
+
+    const number = Number(normalized);
+    return Number.isFinite(number) ? number : null;
+}
+
 function formatNumber(value) {
-    return Number(value || 0).toLocaleString("en-US");
+    const number = toFiniteNumber(value);
+    return (number ?? 0).toLocaleString("en-US");
+}
+
+function exportPercent(value) {
+    const number = toFiniteNumber(value);
+    return number === null ? "—" : `${number.toFixed(2)}%`;
 }
 
 function formatPercent(value) {
-    return `${Number(value || 0).toFixed(2)}%`;
+    return exportPercent(value);
 }
 
 function formatDecimal(value) {
-    return Number(value || 0).toFixed(2);
+    const number = toFiniteNumber(value);
+    return number === null ? "—" : number.toFixed(2);
 }
 
 function safeFileName(value) {
@@ -2562,12 +2582,12 @@ function createPngReportCanvas() {
     y += 27;
 
     const summaryItems = [
-        ["TESTS", summary.total_tests],
-        ["SCHOOLS", summary.total_schools],
-        ["LEARNERS", summary.total_candidates],
-        ["AVERAGE LEARNER %", `${summary.average_percentage.toFixed(2)}%`],
-        ["LEARNERS PASSED", summary.total_passed],
-        ["LEARNERS FAILED", summary.total_failed]
+        ["TESTS", summary.total_tests, false],
+        ["SCHOOLS", summary.total_schools, false],
+        ["LEARNERS", summary.total_candidates, false],
+        ["AVERAGE LEARNER %", summary.average_percentage, true],
+        ["LEARNERS PASSED", summary.total_passed, false],
+        ["LEARNERS FAILED", summary.total_failed, false]
     ];
 
     const gap = 14;
@@ -2588,10 +2608,16 @@ function createPngReportCanvas() {
             font: "bold 12px Arial"
         });
 
-        drawCanvasText(ctx, formatNumber(item[1]), x + 18, cy + 57, {
-            color: "#102e56",
-            font: "bold 24px Arial"
-        });
+        drawCanvasText(
+            ctx,
+            item[2] ? exportPercent(item[1]) : formatNumber(item[1]),
+            x + 18,
+            cy + 57,
+            {
+                color: "#102e56",
+                font: "bold 24px Arial"
+            }
+        );
     });
 
     y += 2 * (cardHeight + 12) + 55;
@@ -2847,8 +2873,8 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ],
         subjects: [
             item.subject_code,
@@ -2857,8 +2883,8 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ],
         gender: [
             item.gender,
@@ -2866,13 +2892,13 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ],
         grades: [
             item.grade,
             item.count,
-            `${item.percentage}%`
+            exportPercent(item.percentage)
         ],
         teachers: [
             item.rank,
@@ -2887,8 +2913,8 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ],
         teacherSubjects: [
             item.rank,
@@ -2898,8 +2924,8 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ],
         tests: [
             item.name,
@@ -2908,8 +2934,8 @@ function getPngRow(type, item) {
             item.recorded,
             item.passed,
             item.failed,
-            `${item.average_percentage}%`,
-            `${item.pass_rate}%`
+            exportPercent(item.average_percentage),
+            exportPercent(item.pass_rate)
         ]
     };
 
@@ -3204,12 +3230,12 @@ function pdfDrawSummary(doc, summary, y) {
     const height = 20;
 
     const items = [
-        ["TESTS", summary.total_tests],
-        ["SCHOOLS", summary.total_schools],
-        ["LEARNERS", summary.total_candidates],
-        ["AVERAGE LEARNER %", `${summary.average_percentage}%`],
-        ["LEARNERS PASSED", summary.total_passed],
-        ["LEARNERS FAILED", summary.total_failed]
+        ["TESTS", summary.total_tests, false],
+        ["SCHOOLS", summary.total_schools, false],
+        ["LEARNERS", summary.total_candidates, false],
+        ["AVERAGE LEARNER %", summary.average_percentage, true],
+        ["LEARNERS PASSED", summary.total_passed, false],
+        ["LEARNERS FAILED", summary.total_failed, false]
     ];
 
     items.forEach((item, index) => {
@@ -3227,11 +3253,17 @@ function pdfDrawSummary(doc, summary, y) {
             color: [111, 128, 149]
         });
 
-        pdfText(doc, formatNumber(item[1]), x + 3, top + 15, {
-            size: 11,
-            style: "bold",
-            color: [16, 46, 86]
-        });
+        pdfText(
+            doc,
+            item[2] ? exportPercent(item[1]) : formatNumber(item[1]),
+            x + 3,
+            top + 15,
+            {
+                size: 11,
+                style: "bold",
+                color: [16, 46, 86]
+            }
+        );
     });
 
     return y + 49;
@@ -3261,8 +3293,8 @@ function pdfTableDefinitions(reports) {
                 item.recorded,
                 item.passed,
                 item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         },
         {
@@ -3287,8 +3319,8 @@ function pdfTableDefinitions(reports) {
                 item.passed,
                 item.failed,
                 item.average,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         },
         {
@@ -3309,8 +3341,8 @@ function pdfTableDefinitions(reports) {
                 item.recorded,
                 item.passed,
                 item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         },
         {
@@ -3326,7 +3358,7 @@ function pdfTableDefinitions(reports) {
                 item.grade,
                 gradeRanges[item.grade],
                 item.count,
-                `${item.percentage}%`
+                exportPercent(item.percentage)
             ])
         },
         {
@@ -3357,8 +3389,8 @@ function pdfTableDefinitions(reports) {
                 item.recorded,
                 item.passed,
                 item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         },
         ...list("teacher_subject_performance").map(group => ({
@@ -3383,8 +3415,8 @@ function pdfTableDefinitions(reports) {
                 item.recorded,
                 item.passed,
                 item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         })),
         {
@@ -3407,8 +3439,8 @@ function pdfTableDefinitions(reports) {
                 item.recorded,
                 item.passed,
                 item.failed,
-                `${item.average_percentage}%`,
-                `${item.pass_rate}%`
+                exportPercent(item.average_percentage),
+                exportPercent(item.pass_rate)
             ])
         },
 
