@@ -1161,73 +1161,41 @@ async function generateReportCards() {
         }
 
         const sectorTest =
-            test.creator_role === "sector_admin";
+    test.creator_role === "sector_admin";
 
-        const performanceByStudent = new Map();
-        const sectorStudentsByClass = new Map();
+const performanceByStudent = new Map();
 
-        let totalStudents = 0;
+let totalStudents = 0;
 
-        /* ---------------------------------------------
-           FIRST PASS: CALCULATE SCHOOL PERFORMANCE
-        --------------------------------------------- */
+/* ---------------------------------------------
+   USE POSITIONS RETURNED BY THE BACKEND API
+--------------------------------------------- */
 
-        test.classes.forEach(classItem => {
-            const subjects = classItem.subjects || [];
-            const students = classItem.students || [];
+test.classes.forEach(classItem => {
+    const subjects = classItem.subjects || [];
+    const students = classItem.students || [];
 
-            const schoolPerformance = new Map();
+    students.forEach(student => {
 
-            students.forEach(student => {
-                const performance =
-                    calculateStudent(student, subjects);
+        const performance =
+            calculateStudent(student, subjects);
 
-                performanceByStudent.set(student.id, {
-                    ...performance,
-                    schoolPosition: null,
-                    sectorPosition: null
-                });
+        performance.schoolPosition =
+            student.school_position ?? null;
 
-                schoolPerformance.set(
-                    student.id,
-                    performanceByStudent.get(student.id)
-                );
+        performance.sectorPosition =
+            sectorTest
+                ? (student.sector_position ?? null)
+                : null;
 
-                totalStudents++;
-            });
+        performanceByStudent.set(
+            String(student.id),
+            performance
+        );
 
-            assignPositions(students, schoolPerformance);
-
-            students.forEach(student => {
-                const localResult =
-                    schoolPerformance.get(student.id);
-
-                const mainResult =
-                    performanceByStudent.get(student.id);
-
-                mainResult.schoolPosition =
-                    localResult.position;
-            });
-
-            /*
-               Sector ranking groups students by universal
-               class ID across all participating schools.
-            */
-
-            if (sectorTest) {
-                const classKey = String(classItem.class_id);
-
-                if (!sectorStudentsByClass.has(classKey)) {
-                    sectorStudentsByClass.set(classKey, []);
-                }
-
-                students.forEach(student => {
-                    sectorStudentsByClass
-                        .get(classKey)
-                        .push(student);
-                });
-            }
-        });
+        totalStudents++;
+    });
+});
 
         /* ---------------------------------------------
            SECOND PASS: SECTOR POSITIONS
@@ -1271,8 +1239,8 @@ async function generateReportCards() {
                     classItem,
                     student,
                     subjects,
-                    performance:
-                        performanceByStudent.get(student.id),
+                        performance:
+    performanceByStudent.get(String(student.id)),
                     sectorTest
                 });
             });
