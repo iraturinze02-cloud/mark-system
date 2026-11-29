@@ -495,6 +495,161 @@ export async function onRequestGet(context) {
         );
 
         // =====================================================
+        // CALCULATE SECTOR POSITIONS
+        // For closed Sector Admin-created tests only.
+        // Compare learners in the same class across schools.
+        // =====================================================
+
+        const sectorTestIds = [
+            ...new Set(
+                result.rows
+                    .filter(row =>
+                        row.creator_role === "sector_admin" &&
+                        row.status === "closed"
+                    )
+                    .map(row => String(row.test_id))
+            )
+        ];
+
+        const sectorPositions = new Map();
+
+        if (sectorTestIds.length > 0) {
+
+            const sectorCondition =
+                auth.role === "sector_admin"
+                    ? "participant_school.sector_id = $2"
+                    : `participant_school.sector_id = (
+                        SELECT sector_id
+                        FROM schools
+                        WHERE id = $2
+                    )`;
+
+            const rankingResult = await client.query(
+                `
+                WITH learner_performance AS (
+
+                    SELECT
+                        t.id AS test_id,
+                        tc.class_id,
+                        st.id AS student_id,
+
+                        ROUND(
+                            (
+                                SUM(m.score)::numeric /
+                                NULLIF(
+                                    SUM(testSubject.total_marks),
+                                    0
+                                )
+                            ) * 100,
+                            6
+                        ) AS percentage
+
+                    FROM tests t
+
+                    INNER JOIN users creator
+                        ON creator.id = t.created_by
+
+                    INNER JOIN test_classes tc
+                        ON tc.test_id = t.id
+
+                    INNER JOIN test_schools tsc
+                        ON tsc.test_id = t.id
+                       AND tsc.school_id = tc.school_id
+
+                    INNER JOIN schools participant_school
+                        ON participant_school.id = tc.school_id
+
+                    INNER JOIN classes c
+                        ON c.id = tc.class_id
+
+                    INNER JOIN student_enrollments se
+                        ON se.school_id = tc.school_id
+                       AND se.class_id = c.id
+                       AND se.academic_year_id = tsc.academic_year_id
+                       AND se.term_id = tsc.term_id
+                       AND LOWER(TRIM(se.status)) = 'active'
+
+                    INNER JOIN students st
+                        ON st.id = se.student_id
+                       AND st.school_id = tc.school_id
+                       AND LOWER(TRIM(st.status)) = 'active'
+
+                    INNER JOIN test_subjects testSubject
+                        ON testSubject.test_id = t.id
+
+                    LEFT JOIN marks m
+                        ON m.test_id = t.id
+                       AND m.student_id = st.id
+                       AND m.class_id = c.id
+                       AND m.subject_id = testSubject.subject_id
+
+                    INNER JOIN academic_years ay
+                        ON ay.id = tsc.academic_year_id
+                       AND ay.school_id = tsc.school_id
+
+                    INNER JOIN terms tm
+                        ON tm.id = tsc.term_id
+                       AND tm.academic_year_id = tsc.academic_year_id
+                       AND tm.school_id = tsc.school_id
+
+                    WHERE t.id::text = ANY($1::text[])
+                      AND t.status = 'closed'
+                      AND creator.role = 'sector_admin'
+                      AND ${sectorCondition}
+
+                      AND ay.year_name = $3
+                      AND tm.term_number = $4
+
+                    GROUP BY
+                        t.id,
+                        tc.class_id,
+                        st.id
+
+                    HAVING
+                        COUNT(DISTINCT testSubject.subject_id)
+                        FILTER (WHERE m.score IS NOT NULL)
+                        =
+                        COUNT(DISTINCT testSubject.subject_id)
+
+                        AND SUM(testSubject.total_marks) > 0
+                )
+
+                SELECT
+                    test_id,
+                    class_id,
+                    student_id,
+                    percentage,
+
+                    RANK() OVER (
+                        PARTITION BY test_id, class_id
+                        ORDER BY percentage DESC
+                    ) AS sector_position
+
+                FROM learner_performance
+                `,
+                [
+                    sectorTestIds,
+                    auth.role === "sector_admin"
+                        ? auth.sectorId
+                        : auth.schoolId,
+                    selectedYear,
+                    selectedTerm
+                ]
+            );
+
+            for (const row of rankingResult.rows) {
+
+                const key =
+                    `${row.test_id}:${row.class_id}:${row.student_id}`;
+
+                sectorPositions.set(
+                    key,
+                    Number(row.sector_position)
+                );
+            }
+        }
+
+        // =====================================================
         // BUILD TESTS RESPONSE
         // =====================================================
 
@@ -574,12 +729,21 @@ export async function onRequestGet(context) {
                 item => item.id === studentId
             );
 
+            
             if (!student) {
+
+                const positionKey =
+                    `${row.test_id}:${row.class_id}:${row.student_id}`;
+
                 student = {
                     id: studentId,
                     name: row.student_name,
                     student_code: row.student_code,
                     gender: row.student_gender,
+
+                    sector_position:
+                        sectorPositions.get(positionKey) ?? null,
+
                     marks: {}
                 };
 
