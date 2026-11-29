@@ -156,14 +156,33 @@ export async function onRequestGet(context) {
 
     if (auth.error) return auth.error;
 
-    const schoolId = String(auth.schoolId || "");
-    const sectorId = String(auth.sectorId || "");
 
-    if (!schoolId) {
+    /*
+       IMPORTANT:
+       Convert missing sectorId to null, not "".
+       PostgreSQL BIGINT columns cannot accept "".
+    */
+
+    const schoolId =
+        auth.schoolId !== null &&
+        auth.schoolId !== undefined
+            ? String(auth.schoolId).trim()
+            : "";
+
+    const rawSectorId =
+        auth.sectorId !== null &&
+        auth.sectorId !== undefined
+            ? String(auth.sectorId).trim()
+            : "";
+
+    const sectorId = rawSectorId || null;
+
+
+    if (!schoolId || !/^\d+$/.test(schoolId)) {
 
         return json({
             success: false,
-            message: "Your account is not linked to a school."
+            message: "Your account is not linked to a valid school."
         }, 403);
     }
 
@@ -224,6 +243,7 @@ export async function onRequestGet(context) {
                     (
                         creator.role = 'sector_admin'
 
+                        AND $2::bigint IS NOT NULL
                         AND t.sector_id = $2
 
                         AND EXISTS (
@@ -282,6 +302,21 @@ export async function onRequestGet(context) {
         }
 
 
+        /*
+           A sector-created test requires the School Admin
+           to have a valid sector ID.
+        */
+
+        if (isSectorTest && !sectorId) {
+
+            return json({
+                success: false,
+                message:
+                    "Your account is not linked to a sector. Contact your administrator."
+            }, 403);
+        }
+
+
         /* ---------------------------------------------
            6. REQUIRE TEST CLOSURE
         --------------------------------------------- */
@@ -310,6 +345,12 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            7. SELECT PARTICIPATING SCHOOLS
+
+           Sector test:
+           Only participating schools in this sector.
+
+           School test:
+           Only this school.
         --------------------------------------------- */
 
         let schoolCondition = "";
@@ -531,6 +572,9 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            10. CALCULATE SCHOOL POSITIONS
+
+           Each school's students are ranked separately
+           within their respective classes.
         --------------------------------------------- */
 
         for (const classItem of allClasses) {
@@ -587,6 +631,12 @@ export async function onRequestGet(context) {
 
         /* ---------------------------------------------
            11. CALCULATE SECTOR POSITIONS
+
+           Only sector-admin-created tests receive
+           sector positions.
+
+           Students are compared with students in the
+           same class across participating schools.
         --------------------------------------------- */
 
         if (isSectorTest) {
@@ -661,6 +711,8 @@ export async function onRequestGet(context) {
 
            Other participating schools are used only
            for calculating sector positions.
+
+           Their student records are not returned.
         --------------------------------------------- */
 
         const ownClasses = allClasses.filter(
