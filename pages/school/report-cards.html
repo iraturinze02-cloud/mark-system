@@ -557,7 +557,7 @@ button:disabled {
 
 </div>
 
-
+<script src="../js/academic-period.js"></script>
      
     <script>
 "use strict";
@@ -691,45 +691,99 @@ function clearGeneratedReports() {
 ===================================================== */
 
 function getAcademicPeriod() {
-    const period = window.FilaAcademicPeriod;
-
-    if (!period) {
+    if (
+        !window.FilaAcademicPeriod ||
+        typeof window.FilaAcademicPeriod.getSelection !== "function"
+    ) {
         throw new Error(
-            "The academic period could not be found. " +
-            "Please select an academic year and term first."
+            "Academic period selector is not ready. Please refresh the page."
         );
     }
 
-    /*
-       Support common property names without changing
-       the existing academic-period system.
-    */
+    const period =
+        window.FilaAcademicPeriod.getSelection();
 
-    const academicYear =
-        period.academic_year ??
-        period.academicYear ??
-        period.year_name ??
-        period.yearName ??
-        period.academic_year_name;
-
-    const termNumber =
-        period.term_number ??
-        period.termNumber ??
-        period.term_number_value;
-
-    if (!academicYear || !termNumber) {
+    if (!period) {
         throw new Error(
-            "The selected academic year or term is missing. " +
-            "Please check the academic-period selector."
+            "No academic year and term have been selected."
+        );
+    }
+
+    if (!period.academic_year || !period.term_number) {
+        throw new Error(
+            "The selected academic year or term is incomplete."
         );
     }
 
     return {
-        academicYear: String(academicYear),
-        termNumber: String(termNumber)
+        academicYear: String(period.academic_year),
+        termNumber: String(period.term_number)
     };
 }
+        function waitForAcademicPeriod() {
+    return new Promise((resolve, reject) => {
 
+        if (
+            window.FilaAcademicPeriod &&
+            window.FilaAcademicPeriod.getSelection &&
+            window.FilaAcademicPeriod.getSelection()
+        ) {
+            resolve();
+            return;
+        }
+
+        function onReady() {
+            cleanup();
+            resolve();
+        }
+
+        function onError(event) {
+            cleanup();
+
+            reject(
+                new Error(
+                    event.detail?.message ||
+                    "Unable to load the academic period."
+                )
+            );
+        }
+
+        function cleanup() {
+            window.removeEventListener(
+                "fila:academic-period-ready",
+                onReady
+            );
+
+            window.removeEventListener(
+                "fila:academic-period-error",
+                onError
+            );
+        }
+
+        window.addEventListener(
+            "fila:academic-period-ready",
+            onReady,
+            { once: true }
+        );
+
+        window.addEventListener(
+            "fila:academic-period-error",
+            onError,
+            { once: true }
+        );
+
+        // Check again in case initialization completed
+        // immediately before the event listeners were added.
+        if (
+            window.FilaAcademicPeriod &&
+            window.FilaAcademicPeriod.getSelection &&
+            window.FilaAcademicPeriod.getSelection()
+        ) {
+            cleanup();
+            resolve();
+        }
+    });
+}
 /* =====================================================
    LOAD TESTS
 ===================================================== */
@@ -741,8 +795,9 @@ async function loadTests() {
         generateBtn.disabled = true;
         printBtn.disabled = true;
 
-        const period = getAcademicPeriod();
+await waitForAcademicPeriod();
 
+const period = getAcademicPeriod();
         const params = new URLSearchParams({
             academic_year: period.academicYear,
             term_number: period.termNumber
