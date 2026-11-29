@@ -85,7 +85,8 @@ export async function onRequestGet(context) {
                 }, 403);
             }
 
-            // Normal school results
+            // NORMAL SCHOOL RESULTS
+            // Existing behaviour is preserved.
             if (!requestedTestId && !sectorView) {
                 scopeCondition = `
                     tc.school_id = $1
@@ -103,16 +104,19 @@ export async function onRequestGet(context) {
                 parameters = [auth.schoolId];
             }
 
-            // All schools results
+            // ALL SCHOOLS RESULTS
+            // Sector Admin, School Admin and DOS tests are allowed.
+            // Teacher-created tests are excluded.
             else if (sectorView && !requestedTestId) {
                 scopeCondition = `
                     t.status = 'closed'
-                    AND creator.role = 'sector_admin'
-                    AND t.sector_id = (
-                        SELECT sector_id
-                        FROM schools
-                        WHERE id = $1
+
+                    AND creator.role IN (
+                        'sector_admin',
+                        'school_admin',
+                        'dos'
                     )
+
                     AND tc.school_id IN (
                         SELECT id
                         FROM schools
@@ -122,25 +126,94 @@ export async function onRequestGet(context) {
                             WHERE id = $1
                         )
                     )
+
+                    AND (
+                        t.sector_id = (
+                            SELECT sector_id
+                            FROM schools
+                            WHERE id = $1
+                        )
+
+                        OR t.school_id IN (
+                            SELECT id
+                            FROM schools
+                            WHERE sector_id = (
+                                SELECT sector_id
+                                FROM schools
+                                WHERE id = $1
+                            )
+                        )
+
+                        OR EXISTS (
+                            SELECT 1
+                            FROM test_schools assigned_school
+                            INNER JOIN schools assigned
+                                ON assigned.id = assigned_school.school_id
+                            WHERE assigned_school.test_id = t.id
+                              AND assigned.sector_id = (
+                                  SELECT sector_id
+                                  FROM schools
+                                  WHERE id = $1
+                              )
+                        )
+                    )
                 `;
 
                 parameters = [auth.schoolId];
             }
 
-            // Specific sector-wide test
+            // SPECIFIC SECTOR-WIDE TEST
+            // Apply the same creator and sector rules when a test is selected.
             else {
                 const accessCheck = await client.query(
                     `
                     SELECT t.id
                     FROM tests t
+
                     INNER JOIN users creator
                         ON creator.id = t.created_by
+
                     INNER JOIN schools user_school
                         ON user_school.id = $2
+
                     WHERE t.id = $1
                       AND t.status = 'closed'
-                      AND creator.role = 'sector_admin'
-                      AND t.sector_id = user_school.sector_id
+
+                      AND creator.role IN (
+                          'sector_admin',
+                          'school_admin',
+                          'dos'
+                      )
+
+                      AND (
+                          t.sector_id = user_school.sector_id
+
+                          OR EXISTS (
+                              SELECT 1
+                              FROM schools owner_school
+                              WHERE owner_school.id = t.school_id
+                                AND owner_school.sector_id = user_school.sector_id
+                          )
+
+                          OR EXISTS (
+                              SELECT 1
+                              FROM test_schools assigned_school
+                              INNER JOIN schools assigned
+                                  ON assigned.id = assigned_school.school_id
+                              WHERE assigned_school.test_id = t.id
+                                AND assigned.sector_id = user_school.sector_id
+                          )
+                      )
+
+                      AND EXISTS (
+                          SELECT 1
+                          FROM test_classes result_class
+                          INNER JOIN schools result_school
+                              ON result_school.id = result_class.school_id
+                          WHERE result_class.test_id = t.id
+                            AND result_school.sector_id = user_school.sector_id
+                      )
+
                     LIMIT 1
                     `,
                     [requestedTestId, auth.schoolId]
@@ -156,12 +229,13 @@ export async function onRequestGet(context) {
                 scopeCondition = `
                     t.id = $1
                     AND t.status = 'closed'
-                    AND creator.role = 'sector_admin'
-                    AND t.sector_id = (
-                        SELECT sector_id
-                        FROM schools
-                        WHERE id = $2
+
+                    AND creator.role IN (
+                        'sector_admin',
+                        'school_admin',
+                        'dos'
                     )
+
                     AND tc.school_id IN (
                         SELECT id
                         FROM schools
@@ -169,6 +243,37 @@ export async function onRequestGet(context) {
                             SELECT sector_id
                             FROM schools
                             WHERE id = $2
+                        )
+                    )
+
+                    AND (
+                        t.sector_id = (
+                            SELECT sector_id
+                            FROM schools
+                            WHERE id = $2
+                        )
+
+                        OR t.school_id IN (
+                            SELECT id
+                            FROM schools
+                            WHERE sector_id = (
+                                SELECT sector_id
+                                FROM schools
+                                WHERE id = $2
+                            )
+                        )
+
+                        OR EXISTS (
+                            SELECT 1
+                            FROM test_schools assigned_school
+                            INNER JOIN schools assigned
+                                ON assigned.id = assigned_school.school_id
+                            WHERE assigned_school.test_id = t.id
+                              AND assigned.sector_id = (
+                                  SELECT sector_id
+                                  FROM schools
+                                  WHERE id = $2
+                              )
                         )
                     )
                 `;
@@ -180,7 +285,7 @@ export async function onRequestGet(context) {
             }
         }
 
-        // Academic period parameters
+        // ACADEMIC PERIOD PARAMETERS
         parameters.push(selectedYear);
         const yearParameter = `$${parameters.length}`;
 
@@ -192,7 +297,7 @@ export async function onRequestGet(context) {
             AND tm.term_number = ${termParameter}
         `;
 
-        // Load results
+        // LOAD RESULTS
         const result = await client.query(
             `
             SELECT
