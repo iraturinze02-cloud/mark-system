@@ -611,6 +611,90 @@ button, input, select { font: inherit; }
     .range-fields { grid-template-columns: 1fr 1fr; }
     .role-label { font-size: 9px; }
 }
+
+/* =====================================================
+   MULTI-PAGE CONFIGURATION WIZARD
+===================================================== */
+.wizard-progress {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow);
+}
+.wizard-progress-top {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-bottom:14px;
+}
+.wizard-step-count { color:var(--muted); font-size:11px; font-weight:800; }
+.wizard-progress-track { height:7px; background:#e8eef6; border-radius:20px; overflow:hidden; }
+.wizard-progress-fill { height:100%; width:0; background:var(--primary); border-radius:20px; transition:width .2s ease; }
+.wizard-step-links {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    gap:7px;
+    margin-top:15px;
+}
+.wizard-step-link {
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#fff;
+    color:var(--muted);
+    padding:9px 5px;
+    font-size:10px;
+    font-weight:800;
+    cursor:pointer;
+    min-width:0;
+}
+.wizard-step-link span { display:block; margin:0 auto 5px; width:22px; height:22px; line-height:22px; border-radius:50%; background:#edf2f7; }
+.wizard-step-link.active { border-color:#8db0dc; color:var(--primary); background:#f4f8ff; }
+.wizard-step-link.active span, .wizard-step-link.complete span { background:var(--primary); color:#fff; }
+.wizard-step-link.complete { color:var(--primary); }
+.wizard-step { display:none; }
+.wizard-step.active { display:block; animation:wizardFade .18s ease; }
+@keyframes wizardFade { from {opacity:.45; transform:translateY(4px)} to {opacity:1; transform:translateY(0)} }
+.wizard-step-heading {
+    display:flex; align-items:flex-start; gap:13px;
+    margin:0 0 17px; padding:2px 2px 5px;
+}
+.wizard-step-icon {
+    flex:0 0 42px; width:42px; height:42px; display:grid; place-items:center;
+    border-radius:11px; background:var(--blue-bg); color:var(--primary); font-size:17px;
+}
+.wizard-step-heading h2 { margin:0 0 5px; color:var(--primary-dark); font-size:19px; }
+.wizard-step-heading p { margin:0; color:var(--muted); font-size:12px; line-height:1.6; }
+.wizard-navigation {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:16px 18px; margin-top:18px; background:#fff;
+    border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow);
+}
+.wizard-navigation .save-message { flex:1; }
+.wizard-nav-actions { display:flex; gap:9px; }
+.review-note {
+    padding:14px 16px; border:1px solid #bfdbfe; background:#f8fbff;
+    color:#1e40af; border-radius:9px; font-size:12px; line-height:1.6; margin-bottom:16px;
+}
+.day-schedule-status {
+    color:var(--muted); font-size:11px; padding:12px 14px;
+    background:#f8fafc; border:1px dashed var(--border); border-radius:8px;
+}
+@media(max-width:760px) {
+    .wizard-step-links { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .wizard-step-link { font-size:9px; }
+}
+@media(max-width:480px) {
+    .wizard-progress { padding:14px; }
+    .wizard-step-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wizard-navigation { align-items:stretch; flex-direction:column; }
+    .wizard-navigation .save-message { width:100%; }
+    .wizard-nav-actions { width:100%; }
+    .wizard-nav-actions .btn { flex:1; }
+}
+
 </style>
 </head>
 
@@ -631,7 +715,7 @@ button, input, select { font: inherit; }
     <span class="role-label">SCHOOL ADMIN</span>
 </header>
 
-<main class="page-container">
+<div class="page-container">
 
     <section class="page-heading">
         <div>
@@ -660,259 +744,173 @@ button, input, select { font: inherit; }
 
     <div id="configurationContent" hidden>
 
-        <!-- ACADEMIC YEAR -->
-
-        <section class="panel">
-            <div class="panel-header">
-                <div>
-                    <h2><i class="fas fa-calendar-check"></i> Academic Year</h2>
-                    <p>Select the academic year for which this timetable will be configured.</p>
-                </div>
+        <div class="wizard-progress">
+            <div class="wizard-progress-top">
+                <strong id="wizardCurrentTitle">Academic Year</strong>
+                <span class="wizard-step-count" id="wizardStepCount">PAGE 1 OF 7</span>
             </div>
+            <div class="wizard-progress-track">
+                <div class="wizard-progress-fill" id="wizardProgressFill"></div>
+            </div>
+            <nav class="wizard-step-links" id="wizardStepLinks" aria-label="Timetable configuration pages">
+                <button type="button" class="wizard-step-link active" data-go-step="0"><span>1</span>Academic year</button>
+                <button type="button" class="wizard-step-link" data-go-step="1"><span>2</span>Operating days</button>
+                <button type="button" class="wizard-step-link" data-go-step="2"><span>3</span>Curricular</button>
+                <button type="button" class="wizard-step-link" data-go-step="3"><span>4</span>Co-curricular</button>
+                <button type="button" class="wizard-step-link" data-go-step="4"><span>5</span>Activities</button>
+                <button type="button" class="wizard-step-link" data-go-step="5"><span>6</span>Limits</button>
+                <button type="button" class="wizard-step-link" data-go-step="6"><span>7</span>Review</button>
+            </nav>
+        </div>
 
-            <div class="panel-body">
-                <div class="year-layout">
-                    <div class="field">
-                        <label for="academicYear">ACADEMIC YEAR</label>
-                        <select class="control" id="academicYear"></select>
+        <!-- PAGE 1: ACADEMIC YEAR -->
+        <section class="wizard-step active" data-wizard-step="0">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-calendar-check"></i></div>
+                <div><h2>Academic Year</h2><p>Select the academic year for which this timetable will be configured.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Academic Year Selection</h2><p>Each academic year has its own timetable configuration and versions.</p></div></div>
+                <div class="panel-body">
+                    <div class="year-layout">
+                        <div class="field">
+                            <label for="academicYear">ACADEMIC YEAR</label>
+                            <select class="control" id="academicYear"></select>
+                        </div>
+                        <div class="field">
+                            <label>ACADEMIC YEAR STATUS</label>
+                            <div class="year-status"><span class="status-pill" id="yearStatus">—</span><span id="yearDates"></span></div>
+                        </div>
                     </div>
+                    <div class="info-strip"><i class="fas fa-circle-info"></i>
+                        Timetable configuration belongs to an academic year, not an individual term. Changing the selected year loads that year's own configuration.
+                    </div>
+                </div>
+            </section>
+        </section>
 
-                    <div class="field">
-                        <label>ACADEMIC YEAR STATUS</label>
-                        <div class="year-status">
-                            <span class="status-pill" id="yearStatus">—</span>
-                            <span id="yearDates"></span>
+        <!-- PAGE 2: OPERATING DAYS -->
+        <section class="wizard-step" data-wizard-step="1">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-calendar-week"></i></div>
+                <div><h2>Operating Days</h2><p>Choose the days on which the school operates. You can configure different schedules for each enabled day in the next pages.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Weekly Operating Calendar</h2><p>Enable the days that should be included in the timetable.</p></div></div>
+                <div class="panel-body"><div class="days-grid" id="operatingDaysGrid"></div></div>
+            </section>
+        </section>
+
+        <!-- PAGE 3: CURRICULAR SCHEDULE -->
+        <section class="wizard-step" data-wizard-step="2">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-book-open"></i></div>
+                <div><h2>Curricular Schedule</h2><p>Configure the time ranges for normal academic lessons. Period duration may differ by day.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Daily Curricular Time Ranges</h2><p>Add one or more curricular ranges for each operating day.</p></div></div>
+                <div class="panel-body"><div class="days-grid" id="curricularDaysGrid"></div></div>
+            </section>
+        </section>
+
+        <!-- PAGE 4: CO-CURRICULAR SCHEDULE -->
+        <section class="wizard-step" data-wizard-step="3">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-person-running"></i></div>
+                <div><h2>Co-curricular Schedule</h2><p>Configure separate time ranges for practical and co-curricular activities. This schedule is optional.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Daily Co-curricular Time Ranges</h2><p>Add co-curricular periods only on the days and at the times your school needs them.</p></div><span class="status-pill">OPTIONAL</span></div>
+                <div class="panel-body"><div class="days-grid" id="coCurricularDaysGrid"></div></div>
+            </section>
+        </section>
+
+        <!-- PAGE 5: SCHOOL ACTIVITIES -->
+        <section class="wizard-step" data-wizard-step="4">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-mug-hot"></i></div>
+                <div><h2>School Activities</h2><p>Add optional assembly, breaks, lunch, sports, or other activities that apply across the school.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Daily Activities</h2><p>These activities are not lesson periods.</p></div><span class="status-pill">OPTIONAL</span></div>
+                <div class="panel-body">
+                    <div class="activity-list" id="activityList"></div>
+                    <div class="activity-form">
+                        <div class="field"><label for="activityTitle">ACTIVITY NAME</label><input class="control" id="activityTitle" maxlength="120" placeholder="e.g. Morning Assembly"></div>
+                        <div class="field"><label for="activityType">ACTIVITY TYPE</label><select class="control" id="activityType"><option value="assembly">Assembly</option><option value="break">Break</option><option value="lunch">Lunch</option><option value="sports">Sports</option><option value="other">Other</option></select></div>
+                        <div class="field"><label for="activityDay">DAY</label><select class="control" id="activityDay"></select></div>
+                        <div class="field"><label for="activityStart">START TIME</label><input class="control" type="time" id="activityStart" value="10:00"></div>
+                        <div class="field"><label for="activityEnd">END TIME</label><input class="control" type="time" id="activityEnd" value="10:30"></div>
+                        <button class="btn btn-primary" id="addActivityBtn" type="button"><i class="fas fa-plus"></i> Add</button>
+                    </div>
+                    <div class="settings-note">Activities added here apply to all classes. Their times must not overlap lesson time ranges.</div>
+                </div>
+            </section>
+        </section>
+
+        <!-- PAGE 6: TIMETABLE LIMITS -->
+        <section class="wizard-step" data-wizard-step="5">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-sliders"></i></div>
+                <div><h2>Timetable Limits</h2><p>Set the maximum number of lesson periods allowed each day and across the week.</p></div>
+            </div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>General Timetable Settings</h2><p>These limits apply to the combined curricular and co-curricular lesson periods.</p></div></div>
+                <div class="panel-body">
+                    <div class="settings-grid">
+                        <div class="field">
+                            <label for="maxPeriodsPerDay">MAXIMUM PERIODS PER DAY</label>
+                            <input class="control" type="number" id="maxPeriodsPerDay" min="1" max="20" value="8">
+                            <div class="settings-note">Maximum number of lesson periods across both categories in one day.</div>
+                        </div>
+                        <div class="field">
+                            <label for="maxPeriodsPerWeek">MAXIMUM PERIODS PER WEEK</label>
+                            <input class="control" type="number" id="maxPeriodsPerWeek" min="1" max="100" value="40">
+                            <div class="settings-note">Maximum total lesson periods across all operating days.</div>
                         </div>
                     </div>
                 </div>
-
-                <div class="info-strip">
-                    <i class="fas fa-circle-info"></i>
-                    Timetable configuration belongs to an academic year,
-                    not an individual term. Changing the selected year
-                    loads that year's own configuration.
-                </div>
-            </div>
+            </section>
         </section>
 
-        <!-- GENERAL SETTINGS -->
-
-        <section class="panel">
-            <div class="panel-header">
-                <div>
-                    <h2><i class="fas fa-sliders"></i> General Timetable Settings</h2>
-                    <p>Set the maximum lesson periods permitted for the school.</p>
-                </div>
+        <!-- PAGE 7: REVIEW -->
+        <section class="wizard-step" data-wizard-step="6">
+            <div class="wizard-step-heading">
+                <div class="wizard-step-icon"><i class="fas fa-clipboard-check"></i></div>
+                <div><h2>Review Configuration</h2><p>Check the weekly period preview and configuration summary before saving.</p></div>
             </div>
-
-            <div class="panel-body">
-                <div class="settings-grid">
-
-                    <div class="field">
-                        <label for="maxPeriodsPerDay">MAXIMUM PERIODS PER DAY</label>
-                        <input
-                            class="control"
-                            type="number"
-                            id="maxPeriodsPerDay"
-                            min="1"
-                            max="20"
-                            value="8"
-                        >
-                        <div class="settings-note">
-                            Maximum number of lesson periods across both categories in one day.
-                        </div>
+            <div class="review-note"><i class="fas fa-circle-info"></i> Saving stores the timetable configuration and creates or updates its time slots. Review the information carefully before saving.</div>
+            <section class="panel">
+                <div class="panel-header"><div><h2>Configuration Summary & Period Preview</h2><p>Review the lesson periods calculated from your configured time ranges.</p></div></div>
+                <div class="panel-body">
+                    <div class="preview-grid">
+                        <div class="preview-card"><span>OPERATING DAYS</span><strong id="previewDays">0</strong><small>Enabled days</small></div>
+                        <div class="preview-card"><span>TIME RANGES</span><strong id="previewRanges">0</strong><small>Configured ranges</small></div>
+                        <div class="preview-card"><span>WEEKLY PERIODS</span><strong id="previewPeriods">0</strong><small>Calculated lesson periods</small></div>
+                        <div class="preview-card"><span>SCHOOL ACTIVITIES</span><strong id="previewActivities">0</strong><small>Optional activities</small></div>
                     </div>
-
-                    <div class="field">
-                        <label for="maxPeriodsPerWeek">MAXIMUM PERIODS PER WEEK</label>
-                        <input
-                            class="control"
-                            type="number"
-                            id="maxPeriodsPerWeek"
-                            min="1"
-                            max="100"
-                            value="40"
-                        >
-                        <div class="settings-note">
-                            Maximum total lesson periods across all operating days.
-                        </div>
+                    <div class="info-strip" id="reviewLimits"></div>
+                    <div class="preview-table-wrap">
+                        <table class="preview-table">
+                            <thead><tr><th>Day</th><th>Category</th><th>Period</th><th>Start</th><th>End</th><th>Duration</th></tr></thead>
+                            <tbody id="previewTableBody"><tr><td colspan="6">Configure your daily schedules to see the preview.</td></tr></tbody>
+                        </table>
                     </div>
-
                 </div>
-            </div>
+            </section>
         </section>
 
-        <!-- OPERATING DAYS AND RANGES -->
-
-        <section class="panel">
-            <div class="panel-header">
-                <div>
-                    <h2><i class="fas fa-calendar-week"></i> Operating Days & Daily Schedules</h2>
-                    <p>
-                        Enable the days your school operates and configure
-                        separate curricular and co-curricular time ranges.
-                    </p>
-                </div>
+        <div class="wizard-navigation">
+            <div class="save-message" id="saveMessage">Changes have not yet been saved.</div>
+            <div class="wizard-nav-actions">
+                <button class="btn btn-light" id="prevStepBtn" type="button" disabled><i class="fas fa-arrow-left"></i> Previous</button>
+                <button class="btn btn-primary" id="nextStepBtn" type="button">Next <i class="fas fa-arrow-right"></i></button>
+                <button class="btn btn-primary" id="saveBtn" type="button" hidden><i class="fas fa-floppy-disk"></i> Save Configuration</button>
             </div>
-
-            <div class="panel-body">
-                <div class="days-grid" id="daysGrid"></div>
-            </div>
-        </section>
-
-        <!-- ACTIVITIES -->
-
-        <section class="panel">
-            <div class="panel-header">
-                <div>
-                    <h2><i class="fas fa-mug-hot"></i> School Activities</h2>
-                    <p>
-                        Add optional activities such as assembly, breaks,
-                        lunch, sports and other non-lesson activities.
-                    </p>
-                </div>
-                <span class="status-pill">OPTIONAL</span>
-            </div>
-
-            <div class="panel-body">
-
-                <div class="activity-list" id="activityList"></div>
-
-                <div class="activity-form">
-
-                    <div class="field">
-                        <label for="activityTitle">ACTIVITY NAME</label>
-                        <input
-                            class="control"
-                            id="activityTitle"
-                            maxlength="120"
-                            placeholder="e.g. Morning Assembly"
-                        >
-                    </div>
-
-                    <div class="field">
-                        <label for="activityType">ACTIVITY TYPE</label>
-                        <select class="control" id="activityType">
-                            <option value="assembly">Assembly</option>
-                            <option value="break">Break</option>
-                            <option value="lunch">Lunch</option>
-                            <option value="sports">Sports</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label for="activityDay">DAY</label>
-                        <select class="control" id="activityDay"></select>
-                    </div>
-
-                    <div class="field">
-                        <label for="activityStart">START TIME</label>
-                        <input class="control" type="time" id="activityStart" value="10:00">
-                    </div>
-
-                    <div class="field">
-                        <label for="activityEnd">END TIME</label>
-                        <input class="control" type="time" id="activityEnd" value="10:30">
-                    </div>
-
-                    <button class="btn btn-primary" id="addActivityBtn" type="button">
-                        <i class="fas fa-plus"></i> Add
-                    </button>
-
-                </div>
-
-                <div class="settings-note">
-                    Activities added here apply to all classes.
-                    Their times must not overlap lesson time ranges.
-                </div>
-
-            </div>
-        </section>
-
-        <!-- PREVIEW -->
-
-        <section class="panel">
-            <div class="panel-header">
-                <div>
-                    <h2><i class="fas fa-chart-column"></i> Schedule Summary & Period Preview</h2>
-                    <p>
-                        Review the lesson periods that will be generated
-                        from your configured time ranges.
-                    </p>
-                </div>
-            </div>
-
-            <div class="panel-body">
-
-                <div class="preview-grid">
-                    <div class="preview-card">
-                        <span>OPERATING DAYS</span>
-                        <strong id="previewDays">0</strong>
-                        <small>Enabled days</small>
-                    </div>
-
-                    <div class="preview-card">
-                        <span>TIME RANGES</span>
-                        <strong id="previewRanges">0</strong>
-                        <small>Configured ranges</small>
-                    </div>
-
-                    <div class="preview-card">
-                        <span>WEEKLY PERIODS</span>
-                        <strong id="previewPeriods">0</strong>
-                        <small>Calculated lesson periods</small>
-                    </div>
-
-                    <div class="preview-card">
-                        <span>SCHOOL ACTIVITIES</span>
-                        <strong id="previewActivities">0</strong>
-                        <small>Optional activities</small>
-                    </div>
-                </div>
-
-                <div class="preview-table-wrap">
-                    <table class="preview-table">
-                        <thead>
-                            <tr>
-                                <th>Day</th>
-                                <th>Category</th>
-                                <th>Period</th>
-                                <th>Start</th>
-                                <th>End</th>
-                                <th>Duration</th>
-                            </tr>
-                        </thead>
-                        <tbody id="previewTableBody">
-                            <tr>
-                                <td colspan="6">Configure your daily schedules to see the preview.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- SAVE -->
-
-        <div class="footer-actions">
-            <div class="save-message" id="saveMessage">
-                Changes have not yet been saved.
-            </div>
-
-            <button class="btn btn-light" id="refreshBottomBtn">
-                <i class="fas fa-rotate"></i> Reload
-            </button>
-
-            <button class="btn btn-primary" id="saveBtn">
-                <i class="fas fa-floppy-disk"></i>
-                Save Configuration
-            </button>
         </div>
 
     </div>
-</main>
+</div>
 
 <div class="toast-container" id="toastContainer"></div>
 
@@ -964,6 +962,11 @@ let state = {
 
 let isSaving = false;
 let isLoading = false;
+let currentWizardStep = 0;
+const WIZARD_STEPS = [
+    "Academic Year", "Operating Days", "Curricular Schedule",
+    "Co-curricular Schedule", "School Activities", "Timetable Limits", "Review Configuration"
+];
 
 /* =====================================================
    DOM HELPERS
@@ -1179,6 +1182,7 @@ async function loadConfiguration(yearId = null) {
         }
 
         renderAll();
+        showWizardStep(currentWizardStep);
 
         $("schoolName").innerHTML =
             '<i class="fas fa-school"></i> Timetable for ' +
@@ -1218,53 +1222,57 @@ function renderSettings() {
    RENDER OPERATING DAYS
 ===================================================== */
 
-function renderDays() {
-    $("daysGrid").innerHTML = state.days.map(day => `
-        <article class="day-card ${day.isEnabled ? "enabled" : ""}"
-            data-day="${day.dayOfWeek}">
-
+function renderOperatingDays() {
+    $("operatingDaysGrid").innerHTML = state.days.map(day => `
+        <article class="day-card ${day.isEnabled ? "enabled" : ""}">
             <div class="day-heading">
                 <span class="day-title">${escapeHTML(day.dayName)}</span>
-
                 <label class="day-toggle">
-                    <input
-                        type="checkbox"
-                        data-action="toggle-day"
-                        data-day="${day.dayOfWeek}"
-                        ${day.isEnabled ? "checked" : ""}
-                    >
+                    <input type="checkbox" data-action="toggle-day" data-day="${day.dayOfWeek}" ${day.isEnabled ? "checked" : ""}>
                     Operating day
                 </label>
             </div>
-
             <div class="day-content">
-                ${day.isEnabled ? `
-                    <div class="range-list">
-                        ${day.ranges.map((range, index) => renderRange(day, range, index)).join("")}
-                    </div>
-
-                    <div class="day-actions">
-                        <button
-                            type="button"
-                            class="btn btn-light btn-small"
-                            data-action="add-range"
-                            data-day="${day.dayOfWeek}"
-                        >
-                            <i class="fas fa-plus"></i> Add time range
-                        </button>
-                    </div>
-                ` : `
-                    <div class="day-disabled">
-                        <i class="fas fa-moon"></i><br>
-                        This day is not included in the school schedule.
-                    </div>
-                `}
+                <div class="day-schedule-status">
+                    ${day.isEnabled ? "Enabled. Configure curricular and co-curricular times on the next pages." : "Disabled. No lessons will be scheduled on this day."}
+                </div>
             </div>
         </article>
     `).join("");
 }
 
-function renderRange(day, range, index) {
+function renderCategoryDays(category, targetId) {
+    const label = CATEGORY_LABELS[category];
+    $(targetId).innerHTML = state.days.map(day => {
+        const ranges = day.ranges
+            .map((range, originalIndex) => ({ range, originalIndex }))
+            .filter(item => item.range.category === category);
+
+        return `
+            <article class="day-card ${day.isEnabled ? "enabled" : ""}">
+                <div class="day-heading">
+                    <span class="day-title">${escapeHTML(day.dayName)}</span>
+                    <span class="status-pill">${day.isEnabled ? "ENABLED" : "DISABLED"}</span>
+                </div>
+                <div class="day-content">
+                    ${day.isEnabled ? `
+                        <div class="range-list">
+                            ${ranges.map((item, visibleIndex) => renderRange(day, item.range, item.originalIndex, visibleIndex, label)).join("")}
+                        </div>
+                        <div class="day-actions">
+                            <button type="button" class="btn btn-light btn-small"
+                                data-action="add-range" data-category="${category}" data-day="${day.dayOfWeek}">
+                                <i class="fas fa-plus"></i> Add ${escapeHTML(label)} range
+                            </button>
+                        </div>
+                    ` : `<div class="day-disabled"><i class="fas fa-moon"></i><br>This day is disabled on the operating calendar.</div>`}
+                </div>
+            </article>
+        `;
+    }).join("");
+}
+
+function renderRange(day, range, index, visibleIndex = index, categoryLabel = CATEGORY_LABELS[range.category]) {
     return `
         <div class="range-item"
             data-range-day="${day.dayOfWeek}"
@@ -1272,7 +1280,7 @@ function renderRange(day, range, index) {
 
             <div class="range-top">
                 <span class="range-label">
-                    Time Range ${index + 1}
+                    ${escapeHTML(categoryLabel)} Range ${visibleIndex + 1}
                 </span>
 
                 <button
@@ -1286,24 +1294,9 @@ function renderRange(day, range, index) {
                 </button>
             </div>
 
-            <div class="field">
-                <label>LESSON CATEGORY</label>
-                <select
-                    class="control"
-                    data-field="category"
-                    data-day="${day.dayOfWeek}"
-                    data-index="${index}"
-                >
-                    <option value="curricular" ${range.category === "curricular" ? "selected" : ""}>
-                        Curricular
-                    </option>
-                    <option value="co_curricular" ${range.category === "co_curricular" ? "selected" : ""}>
-                        Co-curricular
-                    </option>
-                </select>
-            </div>
+            <div class="settings-note" style="margin:0 0 10px">${escapeHTML(categoryLabel)} lesson periods</div>
 
-            <div class="range-fields" style="margin-top:10px">
+            <div class="range-fields">
                 <div class="field">
                     <label>START TIME</label>
                     <input
@@ -1570,6 +1563,8 @@ function renderPreview() {
     $("previewRanges").textContent = rangeCount;
     $("previewPeriods").textContent = periods.length;
     $("previewActivities").textContent = state.activities.length;
+    $("reviewLimits").textContent =
+        `Limits: ${Number(state.maxPeriodsPerDay) || 0} periods per day · ${Number(state.maxPeriodsPerWeek) || 0} periods per week`;
 
     if (!periods.length) {
         $("previewTableBody").innerHTML = `
@@ -1600,114 +1595,90 @@ function renderPreview() {
 
 function renderAll() {
     renderSettings();
-    renderDays();
+    renderOperatingDays();
+    renderCategoryDays("curricular", "curricularDaysGrid");
+    renderCategoryDays("co_curricular", "coCurricularDaysGrid");
     renderActivityDayOptions();
     renderActivities();
     renderPreview();
 }
 
 /* =====================================================
-   DAY EVENTS
+   OPERATING DAY AND CATEGORY RANGE EVENTS
 ===================================================== */
 
-$("daysGrid").addEventListener("change", event => {
+$("operatingDaysGrid").addEventListener("change", event => {
     const target = event.target;
+    if (target.dataset.action !== "toggle-day") return;
 
-    if (target.dataset.action === "toggle-day") {
-        const day = state.days.find(
-            item => item.dayOfWeek === Number(target.dataset.day)
-        );
+    const day = state.days.find(item => item.dayOfWeek === Number(target.dataset.day));
+    if (!day) return;
 
+    day.isEnabled = target.checked;
+    renderOperatingDays();
+    renderCategoryDays("curricular", "curricularDaysGrid");
+    renderCategoryDays("co_curricular", "coCurricularDaysGrid");
+    renderActivityDayOptions();
+    renderActivities();
+    renderPreview();
+    markUnsaved();
+});
+
+function attachRangeEvents(gridId) {
+    const grid = $(gridId);
+
+    grid.addEventListener("change", event => {
+        if (event.target.dataset.field) updateRangeFromControl(event.target);
+    });
+
+    grid.addEventListener("input", event => {
+        if (event.target.dataset.field) updateRangeFromControl(event.target);
+    });
+
+    grid.addEventListener("click", event => {
+        const button = event.target.closest("[data-action]");
+        if (!button) return;
+
+        const day = state.days.find(item => item.dayOfWeek === Number(button.dataset.day));
         if (!day) return;
 
-        day.isEnabled = target.checked;
+        if (button.dataset.action === "add-range") {
+            day.ranges.push(createRange(button.dataset.category));
+            renderCategoryDays(button.dataset.category, gridId);
+            renderPreview();
+            markUnsaved();
+        }
 
-        renderDays();
-        renderActivityDayOptions();
-        renderActivities();
-        renderPreview();
-        markUnsaved();
-        return;
-    }
+        if (button.dataset.action === "remove-range") {
+            day.ranges.splice(Number(button.dataset.index), 1);
+            const category = gridId === "curricularDaysGrid" ? "curricular" : "co_curricular";
+            renderCategoryDays(category, gridId);
+            renderPreview();
+            markUnsaved();
+        }
+    });
+}
 
-    if (target.dataset.field) {
-        updateRangeFromControl(target);
-    }
-});
-
-$("daysGrid").addEventListener("input", event => {
-    if (event.target.dataset.field) {
-        updateRangeFromControl(event.target);
-    }
-});
+attachRangeEvents("curricularDaysGrid");
+attachRangeEvents("coCurricularDaysGrid");
 
 function updateRangeFromControl(control) {
-    const day = state.days.find(
-        item => item.dayOfWeek === Number(control.dataset.day)
-    );
-
+    const day = state.days.find(item => item.dayOfWeek === Number(control.dataset.day));
     if (!day) return;
 
     const range = day.ranges[Number(control.dataset.index)];
-
     if (!range) return;
 
     const field = control.dataset.field;
-
-    range[field] = field === "periodMinutes"
-        ? Number(control.value)
-        : control.value;
+    range[field] = field === "periodMinutes" ? Number(control.value) : control.value;
 
     const item = control.closest(".range-item");
-
     const summary = item?.querySelector("[data-range-summary]");
-
-    if (summary) {
-        summary.textContent = rangeSummary(range);
-    }
+    if (summary) summary.textContent = rangeSummary(range);
 
     renderPreview();
     markUnsaved();
 }
-
-/* =====================================================
-   DAY BUTTON EVENTS
-===================================================== */
-
-$("daysGrid").addEventListener("click", event => {
-    const button = event.target.closest("[data-action]");
-
-    if (!button) return;
-
-    const action = button.dataset.action;
-    const dayId = Number(button.dataset.day);
-
-    const day = state.days.find(
-        item => item.dayOfWeek === dayId
-    );
-
-    if (!day) return;
-
-    if (action === "add-range") {
-        const category = day.ranges.some(
-            range => range.category === "curricular"
-        ) ? "co_curricular" : "curricular";
-
-        day.ranges.push(createRange(category));
-
-        renderDays();
-        renderPreview();
-        markUnsaved();
-    }
-
-    if (action === "remove-range") {
-        day.ranges.splice(Number(button.dataset.index), 1);
-
-        renderDays();
-        renderPreview();
-        markUnsaved();
-    }
-});
 
 /* =====================================================
    ACTIVITY EVENTS
@@ -1748,10 +1719,16 @@ $("maxPeriodsPerWeek").addEventListener("input", event => {
 ===================================================== */
 
 $("academicYear").addEventListener("change", async event => {
-    selectedAcademicYearId = event.target.value;
+    const nextYearId = event.target.value;
+    const hasUnsavedChanges = $("saveMessage").textContent.includes("unsaved");
 
+    if (hasUnsavedChanges && !window.confirm("You have unsaved changes. Discard them and load the selected academic year?")) {
+        event.target.value = String(selectedAcademicYearId);
+        return;
+    }
+
+    selectedAcademicYearId = nextYearId;
     updateYearInformation();
-
     await loadConfiguration(selectedAcademicYearId);
 });
 
@@ -1972,18 +1949,135 @@ async function saveConfiguration() {
 }
 
 /* =====================================================
+   WIZARD NAVIGATION AND PAGE VALIDATION
+===================================================== */
+
+function showWizardStep(step) {
+    currentWizardStep = Math.max(0, Math.min(WIZARD_STEPS.length - 1, step));
+
+    document.querySelectorAll("[data-wizard-step]").forEach(section => {
+        section.classList.toggle("active", Number(section.dataset.wizardStep) === currentWizardStep);
+    });
+
+    document.querySelectorAll("[data-go-step]").forEach(button => {
+        const index = Number(button.dataset.goStep);
+        button.classList.toggle("active", index === currentWizardStep);
+        button.classList.toggle("complete", index < currentWizardStep);
+        button.setAttribute("aria-current", index === currentWizardStep ? "step" : "false");
+    });
+
+    $("wizardCurrentTitle").textContent = WIZARD_STEPS[currentWizardStep];
+    $("wizardStepCount").textContent = `PAGE ${currentWizardStep + 1} OF ${WIZARD_STEPS.length}`;
+    $("wizardProgressFill").style.width = `${((currentWizardStep + 1) / WIZARD_STEPS.length) * 100}%`;
+
+    $("prevStepBtn").disabled = currentWizardStep === 0;
+    $("nextStepBtn").hidden = currentWizardStep === WIZARD_STEPS.length - 1;
+    $("saveBtn").hidden = currentWizardStep !== WIZARD_STEPS.length - 1;
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function validateWizardStep(step) {
+    if (step === 0) {
+        if (!selectedAcademicYearId) throw new Error("Select an academic year before continuing.");
+    }
+
+    if (step === 1) {
+        if (!state.days.some(day => day.isEnabled)) {
+            throw new Error("Enable at least one operating day before continuing.");
+        }
+    }
+
+    if (step === 2 || step === 3) {
+        const category = step === 2 ? "curricular" : "co_curricular";
+        const ranges = state.days.filter(day => day.isEnabled)
+            .flatMap(day => day.ranges.filter(range => range.category === category)
+                .map(range => ({ dayName: day.dayName, ...range })));
+
+        if (step === 2 && !ranges.length) {
+            throw new Error("Add at least one curricular time range before continuing.");
+        }
+
+        for (const range of ranges) {
+            const start = timeToMinutes(range.startTime);
+            const end = timeToMinutes(range.endTime);
+            const duration = Number(range.periodMinutes);
+
+            if (start === null || end === null || end <= start) {
+                throw new Error(`${range.dayName}: enter valid ${category === "curricular" ? "curricular" : "co-curricular"} start and end times.`);
+            }
+            if (!Number.isInteger(duration) || duration < 15 || duration > 180) {
+                throw new Error(`${range.dayName}: period duration must be between 15 and 180 minutes.`);
+            }
+            if ((end - start) % duration !== 0) {
+                throw new Error(`${range.dayName}: time range must divide exactly into complete periods.`);
+            }
+        }
+    }
+
+    if (step === 4) {
+        for (const activity of state.activities) {
+            const start = timeToMinutes(activity.startTime);
+            const end = timeToMinutes(activity.endTime);
+            if (!activity.title || start === null || end === null || end <= start) {
+                throw new Error("Check the name and time range of each school activity.");
+            }
+        }
+    }
+
+    if (step === 5) {
+        const maxDay = Number(state.maxPeriodsPerDay);
+        const maxWeek = Number(state.maxPeriodsPerWeek);
+        if (!Number.isInteger(maxDay) || maxDay < 1 || maxDay > 20) {
+            throw new Error("Maximum periods per day must be between 1 and 20.");
+        }
+        if (!Number.isInteger(maxWeek) || maxWeek < 1 || maxWeek > 100) {
+            throw new Error("Maximum periods per week must be between 1 and 100.");
+        }
+    }
+    return true;
+}
+
+function goToNextWizardStep() {
+    try {
+        validateWizardStep(currentWizardStep);
+        showWizardStep(currentWizardStep + 1);
+    } catch (error) {
+        showToast(error.message, "warning");
+    }
+}
+
+$("nextStepBtn").addEventListener("click", goToNextWizardStep);
+$("prevStepBtn").addEventListener("click", () => showWizardStep(currentWizardStep - 1));
+$("wizardStepLinks").addEventListener("click", event => {
+    const button = event.target.closest("[data-go-step]");
+    if (!button) return;
+    const target = Number(button.dataset.goStep);
+    if (target <= currentWizardStep) {
+        showWizardStep(target);
+        return;
+    }
+    try {
+        for (let step = currentWizardStep; step < target; step++) validateWizardStep(step);
+        showWizardStep(target);
+    } catch (error) {
+        showToast(error.message, "warning");
+    }
+});
+
+/* =====================================================
    BUTTON EVENTS
 ===================================================== */
 
 $("saveBtn").addEventListener("click", saveConfiguration);
 
-$("refreshBtn").addEventListener("click", async () => {
+async function reloadConfigurationWithConfirmation() {
+    const hasUnsavedChanges = $("saveMessage").textContent.includes("unsaved");
+    if (hasUnsavedChanges && !window.confirm("Discard unsaved timetable changes and reload the saved configuration?")) return;
     await loadConfiguration(selectedAcademicYearId);
-});
+}
 
-$("refreshBottomBtn").addEventListener("click", async () => {
-    await loadConfiguration(selectedAcademicYearId);
-});
+$("refreshBtn").addEventListener("click", reloadConfigurationWithConfirmation);
 
 /* =====================================================
    INITIALIZE
@@ -1991,6 +2085,7 @@ $("refreshBottomBtn").addEventListener("click", async () => {
 
 async function initializePage() {
     await loadConfiguration();
+    showWizardStep(0);
 }
 
 initializePage();
