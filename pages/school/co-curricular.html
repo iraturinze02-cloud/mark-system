@@ -1,0 +1,1587 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Manage co-curricular activities and teacher assignments in Fila Grades System.">
+<meta name="theme-color" content="#173f70">
+
+<link rel="icon" type="image/x-icon" href="../../images/favicon/favicon.ico">
+<link rel="stylesheet" href="../css/school-sidebar.css">
+
+<title>Co-Curricular Management | Fila Grades System</title>
+
+<style>
+:root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --success: #15803d;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --text: #172033;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --background: #f4f7fb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: linear-gradient(120deg, #1e40af, #2563eb);
+    color: white;
+    padding: 27px 5%;
+}
+
+header h1 {
+    margin: 0 0 7px;
+    font-size: 23px;
+    letter-spacing: .4px;
+}
+
+header p {
+    margin: 0;
+    color: #dbeafe;
+    font-size: 14px;
+}
+
+.page-content {
+    width: 94%;
+    max-width: 1300px;
+    margin: 26px auto;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.summary-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 19px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    box-shadow: 0 3px 12px rgba(15,23,42,.035);
+}
+
+.summary-icon {
+    width: 45px;
+    height: 45px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 21px;
+    background: #eff6ff;
+}
+
+.summary-card:nth-child(2) .summary-icon { background: #ecfdf5; }
+.summary-card:nth-child(3) .summary-icon { background: #fff7ed; }
+
+.summary-card small {
+    color: var(--muted);
+    display: block;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.summary-card strong { font-size: 23px; }
+
+.management-card {
+    background: white;
+    border: 1px solid var(--border);
+    padding: 23px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 18px rgba(15,23,42,.045);
+}
+
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.page-heading h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+}
+
+.page-heading p {
+    color: var(--muted);
+    margin: 0;
+    font-size: 13px;
+}
+
+.btn {
+    border: none;
+    border-radius: 8px;
+    padding: 11px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: white;
+    transition: .2s;
+}
+
+.btn:hover {
+    filter: brightness(.95);
+    transform: translateY(-1px);
+}
+
+.btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-primary { background: var(--primary); }
+.btn-success { background: var(--success); }
+.btn-danger { background: var(--danger); }
+.btn-warning { background: var(--warning); }
+.btn-secondary { background: #475569; }
+
+.btn-sm {
+    padding: 8px 11px;
+    font-size: 12px;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 13px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+    font-weight: 700;
+}
+
+tbody tr:hover { background: #f8fbff; }
+
+.activity-name,
+.teacher-name {
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.secondary-text {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.status {
+    display: inline-block;
+    border-radius: 20px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status.active {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.status.inactive {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.scope-tag {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.toolbar .form-group {
+    min-width: 190px;
+    margin: 0;
+}
+
+.form-group { margin-bottom: 16px; }
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 7px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: white;
+    font-size: 14px;
+    color: var(--text);
+    font-family: inherit;
+}
+
+.form-group textarea {
+    min-height: 85px;
+    resize: vertical;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: 3px solid #dbeafe;
+    border-color: var(--primary);
+}
+
+.form-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 35px 15px;
+}
+
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,.62);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+}
+
+.modal-content {
+    background: white;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.22);
+}
+
+.modal-heading { margin-bottom: 22px; }
+
+.modal-heading h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+}
+
+.modal-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.modal-actions button { flex: 1; }
+
+.notice {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 9px;
+    padding: 12px;
+    margin-bottom: 17px;
+    color: #1e40af;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.toast {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 2000;
+    max-width: min(380px, calc(100% - 36px));
+    padding: 14px 18px;
+    border-radius: 9px;
+    color: white;
+    background: #334155;
+    box-shadow: 0 8px 25px rgba(0,0,0,.18);
+    display: none;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.toast.success { background: #15803d; }
+.toast.error { background: #b91c1c; }
+
+@media(max-width:700px) {
+    header { padding: 23px 5%; }
+    header h1 { font-size: 19px; }
+
+    .page-content {
+        width: 94%;
+        margin: 18px auto;
+    }
+
+    .summary-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .summary-card { padding: 14px; }
+    .summary-card strong { font-size: 20px; }
+    .management-card { padding: 15px; }
+
+    .page-heading { align-items: stretch; }
+    .page-heading > button { width: 100%; }
+
+    .toolbar .form-group { width: 100%; }
+
+    .modal-content { padding: 19px; }
+
+    .modal-actions { flex-direction: column; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="schoolSidebarContainer"></div>
+
+<main class="school-main-content">
+
+<header>
+    <h1>CO-CURRICULAR MANAGEMENT</h1>
+    <p>Register co-curricular activities and manage teacher assignments by class and subclass.</p>
+</header>
+
+<main class="page-content">
+
+    <section class="summary-grid">
+        <div class="summary-card">
+            <div class="summary-icon">🏆</div>
+            <div>
+                <small>Registered Activities</small>
+                <strong id="activityCount">0</strong>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon">👨‍🏫</div>
+            <div>
+                <small>Teacher Assignments</small>
+                <strong id="assignmentCount">0</strong>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon">📅</div>
+            <div>
+                <small>Selected Academic Year</small>
+                <strong id="yearSummary" style="font-size:17px;">-</strong>
+            </div>
+        </div>
+    </section>
+
+    <!-- ACTIVITIES -->
+
+    <section class="management-card">
+
+        <div class="page-heading">
+            <div>
+                <h2>Co-Curricular Activities</h2>
+                <p>Register and manage activities offered by your school.</p>
+            </div>
+
+            <button class="btn btn-primary" id="addActivityBtn">
+                + Register Activity
+            </button>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Activity</th>
+                        <th>Description</th>
+                        <th>Assignments</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="activityTable">
+                    <tr>
+                        <td colspan="6" class="empty-state">Loading activities...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <!-- ASSIGNMENTS -->
+
+    <section class="management-card">
+
+        <div class="page-heading">
+            <div>
+                <h2>Teacher Assignments</h2>
+                <p>Assign co-curricular activities to teachers for classes or individual subclasses.</p>
+            </div>
+
+            <button class="btn btn-success" id="addAssignmentBtn">
+                + Assign Teacher
+            </button>
+        </div>
+
+        <div class="toolbar">
+            <div class="form-group">
+                <label for="filterYear">Academic Year</label>
+                <select id="filterYear">
+                    <option value="">Loading academic years...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="filterActivity">Activity</label>
+                <select id="filterActivity">
+                    <option value="">All activities</option>
+                </select>
+            </div>
+
+            <button class="btn btn-secondary" id="refreshBtn">Refresh</button>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Activity</th>
+                        <th>Teacher</th>
+                        <th>Class / Subclass</th>
+                        <th>Academic Year</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="assignmentTable">
+                    <tr>
+                        <td colspan="6" class="empty-state">Loading assignments...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+</main>
+
+<!-- ACTIVITY MODAL -->
+
+<div class="modal" id="activityModal">
+    <div class="modal-content">
+
+        <div class="modal-heading">
+            <h2 id="activityModalTitle">Register Co-Curricular Activity</h2>
+            <p>Enter the activity details.</p>
+        </div>
+
+        <input type="hidden" id="activityId">
+
+        <div class="form-group">
+            <label for="activityName">Activity Name</label>
+            <input
+                type="text"
+                id="activityName"
+                maxlength="150"
+                placeholder="e.g. Football, Music, Dance, Debate"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="activityDescription">Description (optional)</label>
+            <textarea
+                id="activityDescription"
+                maxlength="5000"
+                placeholder="Briefly describe this activity"
+            ></textarea>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-success" id="saveActivityBtn">Save Activity</button>
+            <button class="btn btn-danger" id="cancelActivityBtn">Cancel</button>
+        </div>
+
+    </div>
+</div>
+
+<!-- ASSIGNMENT MODAL -->
+
+<div class="modal" id="assignmentModal">
+    <div class="modal-content">
+
+        <div class="modal-heading">
+            <h2 id="assignmentModalTitle">Assign Co-Curricular Activity</h2>
+            <p>Select the activity, teacher, academic year and class scope.</p>
+        </div>
+
+        <input type="hidden" id="assignmentId">
+
+        <div class="notice">
+            Select <strong>Whole class</strong> when the teacher handles the activity
+            for the entire class. Select a subclass when the assignment is specific
+            to one group, such as P6 A or P6 B.
+        </div>
+
+        <div class="form-group">
+            <label for="assignmentYear">Academic Year</label>
+            <select id="assignmentYear">
+                <option value="">Select academic year</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="assignmentActivity">Co-Curricular Activity</label>
+            <select id="assignmentActivity">
+                <option value="">Select activity</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="assignmentTeacher">Teacher</label>
+            <select id="assignmentTeacher">
+                <option value="">Select teacher</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="assignmentClass">Class</label>
+            <select id="assignmentClass">
+                <option value="">Select class</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="assignmentSubclass">Assignment Scope</label>
+            <select id="assignmentSubclass" disabled>
+                <option value="">First select a class</option>
+            </select>
+            <small class="form-hint" id="subclassHint">
+                Choose a class to see its active subclasses.
+            </small>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-success" id="saveAssignmentBtn">Save Assignment</button>
+            <button class="btn btn-danger" id="cancelAssignmentBtn">Cancel</button>
+        </div>
+
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+</main>
+
+<script src="../js/school-sidebar.js"></script>
+
+<script type="module">
+
+/* =====================================================
+   AUTHENTICATION
+===================================================== */
+
+const currentUser = JSON.parse(
+    localStorage.getItem("currentUser") || "null"
+);
+
+const role = localStorage.getItem("role");
+
+if (
+    !currentUser ||
+    !currentUser.id ||
+    role !== "school_admin" ||
+    currentUser.role !== "school_admin"
+) {
+    window.location.replace("../../index.html");
+    throw new Error("Unauthorized access.");
+}
+
+/* =====================================================
+   STATE
+===================================================== */
+
+const API_URL = "/api/co-curricular";
+
+let teachers = [];
+let classes = [];
+let academicYears = [];
+let activities = [];
+let assignments = [];
+let subclassData = [];
+
+let toastTimer = null;
+let editingActivity = false;
+let editingAssignment = false;
+
+/* =====================================================
+   ELEMENT HELPERS
+===================================================== */
+
+const $ = id => document.getElementById(id);
+
+function setMessage(tableId, columns, message) {
+    const tbody = $(tableId);
+    tbody.replaceChildren();
+
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+
+    cell.colSpan = columns;
+    cell.className = "empty-state";
+    cell.textContent = message;
+
+    row.appendChild(cell);
+    tbody.appendChild(row);
+}
+
+function addCell(row, value, className = "") {
+    const cell = document.createElement("td");
+    cell.textContent = value ?? "-";
+
+    if (className) cell.className = className;
+
+    row.appendChild(cell);
+    return cell;
+}
+
+function makeButton(text, className, callback) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = className;
+    button.textContent = text;
+    button.addEventListener("click", callback);
+
+    return button;
+}
+
+function showToast(message, type = "success") {
+    const toast = $("toast");
+
+    clearTimeout(toastTimer);
+
+    toast.textContent = message;
+    toast.className = `toast ${type}`;
+    toast.style.display = "block";
+
+    toastTimer = setTimeout(() => {
+        toast.style.display = "none";
+    }, 4500);
+}
+
+function openModal(id) {
+    $(id).style.display = "flex";
+}
+
+function closeModal(id) {
+    $(id).style.display = "none";
+}
+
+function populateSelect(select, items, placeholder, valueField, labelField) {
+    select.replaceChildren();
+
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = placeholder;
+    select.appendChild(first);
+
+    items.forEach(item => {
+        const option = document.createElement("option");
+
+        option.value = item[valueField];
+        option.textContent = item[labelField];
+
+        select.appendChild(option);
+    });
+}
+
+/* =====================================================
+   API HELPER
+===================================================== */
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        credentials: "same-origin",
+        headers: {
+            ...(options.headers || {}),
+            ...(options.body ? {
+                "Content-Type": "application/json"
+            } : {})
+        }
+    });
+
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+        result = JSON.parse(responseText);
+    } catch {
+        throw new Error(
+            "The server returned an invalid response. Check the API endpoint."
+        );
+    }
+
+    if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Request failed.");
+    }
+
+    return result;
+}
+
+/* =====================================================
+   LOAD INITIAL DATA
+===================================================== */
+
+async function loadInitialData() {
+    try {
+        const [formData, activityData] = await Promise.all([
+            api(`${API_URL}?action=get_form_data`),
+            api(`${API_URL}?action=list_subjects`)
+        ]);
+
+        teachers = formData.teachers || [];
+        classes = formData.classes || [];
+        academicYears = formData.academic_years || [];
+        activities = activityData.subjects || [];
+
+        if (!academicYears.length) {
+            throw new Error(
+                "No academic year has been configured for your school."
+            );
+        }
+
+        renderSummary();
+        renderActivities();
+        populateAssignmentForm();
+        populateFilters();
+
+        const activeYear = formData.active_academic_year;
+
+        const selectedYear = activeYear
+            ? String(activeYear.id)
+            : String(academicYears[0].id);
+
+        $("filterYear").value = selectedYear;
+
+        await loadAssignments();
+
+    } catch (error) {
+        showToast(error.message, "error");
+
+        setMessage("activityTable", 6, error.message);
+        setMessage("assignmentTable", 6, error.message);
+    }
+}
+
+/* =====================================================
+   SUMMARY
+===================================================== */
+
+function renderSummary() {
+    $("activityCount").textContent = activities.length;
+
+    $("yearSummary").textContent =
+        academicYears.find(y => String(y.status).toLowerCase() === "active")
+            ?.year_name || academicYears[0]?.year_name || "-";
+}
+
+/* =====================================================
+   ACTIVITY LIST
+===================================================== */
+
+function renderActivities() {
+    const tbody = $("activityTable");
+    tbody.replaceChildren();
+
+    $("activityCount").textContent = activities.length;
+
+    if (!activities.length) {
+        setMessage(
+            "activityTable",
+            6,
+            "No co-curricular activities registered yet."
+        );
+
+        return;
+    }
+
+    activities.forEach((activity, index) => {
+        const row = document.createElement("tr");
+
+        addCell(row, index + 1);
+
+        addCell(row, activity.subject_name, "activity-name");
+
+        addCell(
+            row,
+            activity.description || "No description"
+        );
+
+        addCell(row, activity.assignment_count || 0);
+
+        const statusCell = document.createElement("td");
+        const status = document.createElement("span");
+
+        status.className =
+            `status ${activity.status === "active" ? "active" : "inactive"}`;
+
+        status.textContent = activity.status;
+
+        statusCell.appendChild(status);
+        row.appendChild(statusCell);
+
+        const actionsCell = document.createElement("td");
+        const actions = document.createElement("div");
+
+        actions.className = "actions";
+
+        actions.appendChild(
+            makeButton("Edit", "btn btn-warning btn-sm", () => {
+                openEditActivity(activity);
+            })
+        );
+
+        actions.appendChild(
+            makeButton(
+                activity.status === "active" ? "Deactivate" : "Activate",
+                activity.status === "active"
+                    ? "btn btn-danger btn-sm"
+                    : "btn btn-success btn-sm",
+                () => changeActivityStatus(activity)
+            )
+        );
+
+        actionsCell.appendChild(actions);
+        row.appendChild(actionsCell);
+
+        tbody.appendChild(row);
+    });
+}
+
+/* =====================================================
+   ACTIVITY MODAL
+===================================================== */
+
+function openNewActivity() {
+    editingActivity = false;
+
+    $("activityId").value = "";
+    $("activityName").value = "";
+    $("activityDescription").value = "";
+
+    $("activityModalTitle").textContent =
+        "Register Co-Curricular Activity";
+
+    $("saveActivityBtn").textContent = "Save Activity";
+
+    openModal("activityModal");
+}
+
+function openEditActivity(activity) {
+    editingActivity = true;
+
+    $("activityId").value = activity.id;
+    $("activityName").value = activity.subject_name || "";
+    $("activityDescription").value = activity.description || "";
+
+    $("activityModalTitle").textContent =
+        "Edit Co-Curricular Activity";
+
+    $("saveActivityBtn").textContent = "Update Activity";
+
+    openModal("activityModal");
+}
+
+async function saveActivity() {
+    const subjectName = $("activityName").value.trim();
+    const description = $("activityDescription").value.trim();
+
+    if (!subjectName) {
+        showToast("Enter the activity name.", "error");
+        $("activityName").focus();
+        return;
+    }
+
+    const button = $("saveActivityBtn");
+    button.disabled = true;
+
+    try {
+        const body = {
+            action: editingActivity ? "update_subject" : "create_subject",
+            subject_name: subjectName,
+            description
+        };
+
+        let result;
+
+        if (editingActivity) {
+            body.subject_id = $("activityId").value;
+
+            result = await api(API_URL, {
+                method: "PUT",
+                body: JSON.stringify(body)
+            });
+        } else {
+            result = await api(API_URL, {
+                method: "POST",
+                body: JSON.stringify(body)
+            });
+        }
+
+        showToast(result.message || "Activity saved successfully.");
+
+        closeModal("activityModal");
+
+        await reloadActivities();
+
+    } catch (error) {
+        showToast(error.message, "error");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function changeActivityStatus(activity) {
+    const nextStatus =
+        activity.status === "active" ? "inactive" : "active";
+
+    const confirmed = confirm(
+        `Are you sure you want to ${nextStatus} "${activity.subject_name}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        const result = await api(API_URL, {
+            method: "PATCH",
+            body: JSON.stringify({
+                action: "change_subject_status",
+                subject_id: activity.id,
+                status: nextStatus
+            })
+        });
+
+        showToast(result.message);
+
+        await reloadActivities();
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+async function reloadActivities() {
+    const result = await api(`${API_URL}?action=list_subjects`);
+
+    activities = result.subjects || [];
+
+    renderActivities();
+    populateAssignmentActivities();
+    populateFilters();
+}
+
+/* =====================================================
+   ASSIGNMENT FORM SELECTS
+===================================================== */
+
+function populateAssignmentForm() {
+    populateSelect(
+        $("assignmentYear"),
+        academicYears,
+        "Select academic year",
+        "id",
+        "year_name"
+    );
+
+    populateSelect(
+        $("assignmentTeacher"),
+        teachers,
+        "Select teacher",
+        "id",
+        "full_name"
+    );
+
+    populateSelect(
+        $("assignmentClass"),
+        classes,
+        "Select class",
+        "id",
+        "class_name"
+    );
+
+    populateAssignmentActivities();
+
+    const activeYear = academicYears.find(
+        year => String(year.status).toLowerCase() === "active"
+    );
+
+    if (activeYear) {
+        $("assignmentYear").value = String(activeYear.id);
+    } else if (academicYears.length) {
+        $("assignmentYear").value = String(academicYears[0].id);
+    }
+}
+
+function populateAssignmentActivities() {
+    const activeActivities = activities.filter(
+        activity => activity.status === "active"
+    );
+
+    populateSelect(
+        $("assignmentActivity"),
+        activeActivities,
+        "Select activity",
+        "id",
+        "subject_name"
+    );
+}
+
+/* =====================================================
+   LOAD SUBCLASSES FOR SELECTED CLASS AND YEAR
+===================================================== */
+
+async function loadSubclassesForAssignment() {
+    const yearId = $("assignmentYear").value;
+    const classId = $("assignmentClass").value;
+
+    const select = $("assignmentSubclass");
+    const hint = $("subclassHint");
+
+    select.replaceChildren();
+
+    select.disabled = true;
+
+    if (!yearId || !classId) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "First select academic year and class";
+
+        select.appendChild(option);
+
+        hint.textContent =
+            "Choose an academic year and class to see available subclasses.";
+
+        return;
+    }
+
+    const loading = document.createElement("option");
+    loading.value = "";
+    loading.textContent = "Loading subclasses...";
+    select.appendChild(loading);
+
+    try {
+        const result = await api(
+            `/api/subclasses?academic_year_id=${encodeURIComponent(yearId)}`
+        );
+
+        const selectedClass = (result.classes || []).find(
+            item => String(item.id) === String(classId)
+        );
+
+        if (!selectedClass) {
+            throw new Error(
+                "The selected class was not found for this academic year."
+            );
+        }
+
+        const activeSubclasses = (selectedClass.subclasses || []).filter(
+            item => item.status === "active"
+        );
+
+        select.replaceChildren();
+
+        const wholeClass = document.createElement("option");
+        wholeClass.value = "";
+        wholeClass.textContent = "Whole class";
+
+        select.appendChild(wholeClass);
+
+        activeSubclasses.forEach(subclass => {
+            const option = document.createElement("option");
+
+            option.value = subclass.id;
+            option.textContent =
+                `${selectedClass.class_name} ${subclass.subclass_name}`;
+
+            select.appendChild(option);
+        });
+
+        select.disabled = false;
+
+        hint.textContent = activeSubclasses.length
+            ? "Choose Whole class or one of the active subclasses."
+            : "This class has no active subclasses. Whole class is available.";
+
+    } catch (error) {
+        select.replaceChildren();
+
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Could not load subclasses";
+
+        select.appendChild(option);
+
+        hint.textContent = error.message;
+
+        showToast(error.message, "error");
+    }
+}
+
+/* =====================================================
+   OPEN ASSIGNMENT MODAL
+===================================================== */
+
+async function openNewAssignment() {
+    editingAssignment = false;
+
+    $("assignmentId").value = "";
+
+    $("assignmentModalTitle").textContent =
+        "Assign Co-Curricular Activity";
+
+    $("saveAssignmentBtn").textContent = "Save Assignment";
+
+    $("assignmentActivity").value = "";
+    $("assignmentTeacher").value = "";
+    $("assignmentClass").value = "";
+
+    const activeYear = academicYears.find(
+        year => String(year.status).toLowerCase() === "active"
+    );
+
+    $("assignmentYear").value = activeYear
+        ? String(activeYear.id)
+        : String(academicYears[0]?.id || "");
+
+    await loadSubclassesForAssignment();
+
+    openModal("assignmentModal");
+}
+
+/* =====================================================
+   EDIT ASSIGNMENT
+===================================================== */
+
+async function openEditAssignment(assignment) {
+    editingAssignment = true;
+
+    $("assignmentId").value = assignment.assignment_id;
+
+    $("assignmentModalTitle").textContent =
+        "Edit Co-Curricular Assignment";
+
+    $("saveAssignmentBtn").textContent = "Update Assignment";
+
+    $("assignmentYear").value =
+        String(assignment.academic_year_id);
+
+    $("assignmentActivity").value =
+        String(assignment.co_curricular_subject_id);
+
+    $("assignmentTeacher").value =
+        String(assignment.teacher_id);
+
+    $("assignmentClass").value =
+        String(assignment.class_id);
+
+    await loadSubclassesForAssignment();
+
+    $("assignmentSubclass").value =
+        assignment.subclass_id
+            ? String(assignment.subclass_id)
+            : "";
+
+    openModal("assignmentModal");
+}
+
+/* =====================================================
+   SAVE ASSIGNMENT
+===================================================== */
+
+async function saveAssignment() {
+    const academicYearId = $("assignmentYear").value;
+    const activityId = $("assignmentActivity").value;
+    const teacherId = $("assignmentTeacher").value;
+    const classId = $("assignmentClass").value;
+    const subclassId = $("assignmentSubclass").value;
+
+    if (
+        !academicYearId ||
+        !activityId ||
+        !teacherId ||
+        !classId
+    ) {
+        showToast(
+            "Select the academic year, activity, teacher and class.",
+            "error"
+        );
+
+        return;
+    }
+
+    const button = $("saveAssignmentBtn");
+    button.disabled = true;
+
+    try {
+        const body = {
+            action: editingAssignment
+                ? "update_assignment"
+                : "create_assignment",
+
+            academic_year_id: academicYearId,
+            co_curricular_subject_id: activityId,
+            teacher_id: teacherId,
+            class_id: classId,
+            subclass_id: subclassId || null
+        };
+
+        let result;
+
+        if (editingAssignment) {
+            body.assignment_id = $("assignmentId").value;
+
+            result = await api(API_URL, {
+                method: "PUT",
+                body: JSON.stringify(body)
+            });
+        } else {
+            result = await api(API_URL, {
+                method: "POST",
+                body: JSON.stringify(body)
+            });
+        }
+
+        showToast(result.message || "Assignment saved successfully.");
+
+        closeModal("assignmentModal");
+
+        await loadAssignments();
+
+    } catch (error) {
+        showToast(error.message, "error");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/* =====================================================
+   LOAD ASSIGNMENTS
+===================================================== */
+
+async function loadAssignments() {
+    setMessage("assignmentTable", 6, "Loading assignments...");
+
+    try {
+        const yearId = $("filterYear").value;
+        const activityId = $("filterActivity").value;
+
+        const params = new URLSearchParams({
+            action: "list_assignments"
+        });
+
+        if (yearId) {
+            params.set("academic_year_id", yearId);
+        }
+
+        if (activityId) {
+            params.set("subject_id", activityId);
+        }
+
+        const result = await api(`${API_URL}?${params.toString()}`);
+
+        assignments = result.assignments || [];
+
+        renderAssignments();
+
+    } catch (error) {
+        setMessage("assignmentTable", 6, error.message);
+        showToast(error.message, "error");
+    }
+}
+
+/* =====================================================
+   DISPLAY ASSIGNMENTS
+===================================================== */
+
+function renderAssignments() {
+    const tbody = $("assignmentTable");
+    tbody.replaceChildren();
+
+    $("assignmentCount").textContent = assignments.length;
+
+    if (!assignments.length) {
+        setMessage(
+            "assignmentTable",
+            6,
+            "No teacher assignments found for the selected filters."
+        );
+
+        return;
+    }
+
+    assignments.forEach((assignment, index) => {
+        const row = document.createElement("tr");
+
+        addCell(row, index + 1);
+
+        addCell(
+            row,
+            assignment.subject_name,
+            "activity-name"
+        );
+
+        const teacherCell = document.createElement("td");
+
+        const teacherName = document.createElement("div");
+        teacherName.className = "teacher-name";
+        teacherName.textContent = assignment.teacher_name || "-";
+
+        const phone = document.createElement("div");
+        phone.className = "secondary-text";
+        phone.textContent = assignment.teacher_phone || "";
+
+        teacherCell.append(teacherName, phone);
+        row.appendChild(teacherCell);
+
+        const scopeCell = document.createElement("td");
+
+        const scope = document.createElement("span");
+        scope.className = "scope-tag";
+
+        scope.textContent = assignment.subclass_name
+            ? `${assignment.class_name} ${assignment.subclass_name}`
+            : `${assignment.class_name} — Whole class`;
+
+        scopeCell.appendChild(scope);
+        row.appendChild(scopeCell);
+
+        addCell(row, assignment.academic_year_name);
+
+        const actionsCell = document.createElement("td");
+        const actions = document.createElement("div");
+
+        actions.className = "actions";
+
+        actions.appendChild(
+            makeButton("Edit", "btn btn-warning btn-sm", () => {
+                openEditAssignment(assignment);
+            })
+        );
+
+        actions.appendChild(
+            makeButton("Remove", "btn btn-danger btn-sm", () => {
+                removeAssignment(assignment);
+            })
+        );
+
+        actionsCell.appendChild(actions);
+        row.appendChild(actionsCell);
+
+        tbody.appendChild(row);
+    });
+}
+
+/* =====================================================
+   REMOVE ASSIGNMENT
+===================================================== */
+
+async function removeAssignment(assignment) {
+    const confirmed = confirm(
+        `Remove ${assignment.subject_name} assignment for ` +
+        `${assignment.teacher_name} in ${assignment.class_name}` +
+        `${assignment.subclass_name ? " " + assignment.subclass_name : ""}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        const params = new URLSearchParams({
+            assignment_id: assignment.assignment_id
+        });
+
+        const result = await api(
+            `${API_URL}?${params.toString()}`,
+            { method: "DELETE" }
+        );
+
+        showToast(result.message);
+
+        await loadAssignments();
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+/* =====================================================
+   FILTERS
+===================================================== */
+
+function populateFilters() {
+    const yearSelect = $("filterYear");
+    const activitySelect = $("filterActivity");
+
+    const previousYear = yearSelect.value;
+    const previousActivity = activitySelect.value;
+
+    populateSelect(
+        yearSelect,
+        academicYears,
+        "All academic years",
+        "id",
+        "year_name"
+    );
+
+    populateSelect(
+        activitySelect,
+        activities,
+        "All activities",
+        "id",
+        "subject_name"
+    );
+
+    if (
+        academicYears.some(
+            year => String(year.id) === previousYear
+        )
+    ) {
+        yearSelect.value = previousYear;
+    }
+
+    if (
+        activities.some(
+            activity => String(activity.id) === previousActivity
+        )
+    ) {
+        activitySelect.value = previousActivity;
+    }
+}
+
+/* =====================================================
+   EVENTS
+===================================================== */
+
+$("addActivityBtn").addEventListener("click", openNewActivity);
+
+$("cancelActivityBtn").addEventListener("click", () => {
+    closeModal("activityModal");
+});
+
+$("saveActivityBtn").addEventListener("click", saveActivity);
+
+$("addAssignmentBtn").addEventListener("click", openNewAssignment);
+
+$("cancelAssignmentBtn").addEventListener("click", () => {
+    closeModal("assignmentModal");
+});
+
+$("saveAssignmentBtn").addEventListener("click", saveAssignment);
+
+$("assignmentYear").addEventListener("change", () => {
+    loadSubclassesForAssignment();
+});
+
+$("assignmentClass").addEventListener("change", () => {
+    loadSubclassesForAssignment();
+});
+
+$("filterYear").addEventListener("change", loadAssignments);
+$("filterActivity").addEventListener("change", loadAssignments);
+
+$("refreshBtn").addEventListener("click", async () => {
+    await loadInitialData();
+    showToast("Co-curricular information refreshed.");
+});
+
+/* Close modal when clicking outside */
+
+["activityModal", "assignmentModal"].forEach(id => {
+    $(id).addEventListener("click", event => {
+        if (event.target === $(id)) {
+            closeModal(id);
+        }
+    });
+});
+
+/* =====================================================
+   START
+===================================================== */
+
+loadInitialData();
+
+</script>
+
+</body>
+</html>
