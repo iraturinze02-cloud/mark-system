@@ -3,7 +3,7 @@ import {
     connectDB,
     requireSchoolAdmin,
     json
-} from "../../_utils.js";
+} from "../_utils.js";
 
 /* =========================================================
    CO-CURRICULAR MANAGEMENT API
