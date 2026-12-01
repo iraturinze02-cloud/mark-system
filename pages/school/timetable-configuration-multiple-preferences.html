@@ -1,0 +1,1038 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#173f70">
+<meta name="description" content="Configure school operating days, timetable requirements and timetable generation.">
+<link rel="icon" type="image/x-icon" href="/images/favicon/favicon.ico">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/school-sidebar.css">
+<title>Timetable Configuration | Fila Grades System</title>
+
+<style>
+:root{
+--primary:#173f75;--primary-dark:#102e57;--background:#f4f6fa;
+--white:#fff;--text:#1f2937;--muted:#64748b;--border:#e2e8f0;
+--blue-bg:#eff6ff;--green:#15803d;--green-bg:#dcfce7;
+--red:#b91c1c;--red-bg:#fee2e2;--orange:#c2410c;
+--orange-bg:#ffedd5;--shadow:0 3px 14px rgba(15,23,42,.05)
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--background);color:var(--text)}
+button,input,select{font:inherit}
+[hidden]{display:none!important}
+.topbar{background:white;border-bottom:1px solid var(--border);padding:14px 25px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:11px;color:var(--primary);font-weight:800;font-size:18px}
+.brand-icon{width:39px;height:39px;border-radius:10px;display:grid;place-items:center;background:var(--primary);color:white}
+.role-label,.status-pill{background:var(--blue-bg);color:var(--primary);border-radius:20px;padding:8px 13px;font-size:10px;font-weight:800;text-transform:uppercase}
+.page-container{width:min(1450px,100%);margin:auto;padding:28px 24px 55px}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:24px}
+.page-heading h1{margin:0 0 8px;color:var(--primary-dark);font-size:26px}
+.page-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.school-name{margin-top:9px;font-size:12px;font-weight:700;color:var(--primary)}
+.btn{border:0;border-radius:8px;padding:11px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:700;transition:.2s}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{background:var(--primary);color:white}
+.btn-primary:hover:not(:disabled){background:var(--primary-dark)}
+.btn-light{background:white;border:1px solid var(--border);color:var(--primary)}
+.btn-danger{background:var(--red-bg);color:var(--red)}
+.btn-small{padding:8px 11px;font-size:11px}
+.panel{background:white;border:1px solid var(--border);border-radius:13px;box-shadow:var(--shadow);margin-bottom:20px;overflow:hidden}
+.panel-header{padding:19px 21px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel-header h2{color:var(--primary-dark);font-size:16px;margin:0}
+.panel-header p{color:var(--muted);font-size:12px;margin:6px 0 0;line-height:1.5}
+.panel-body{padding:21px}
+.field label{display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:8px}
+.control{width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:8px;background:white;padding:10px 12px;color:var(--text);outline:none;font-size:13px}
+.control:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,63,117,.09)}
+.year-layout,.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.year-status{display:flex;align-items:center;min-height:42px;gap:9px;font-size:12px;color:var(--muted)}
+.info-strip,.review-note{margin-top:17px;padding:13px 15px;border:1px solid #bfdbfe;background:#f8fbff;color:#1e40af;border-radius:9px;font-size:12px;line-height:1.6}
+.settings-note{color:var(--muted);font-size:11px;margin-top:7px;line-height:1.5}
+.days-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.day-card{border:1px solid var(--border);border-radius:11px;overflow:hidden;min-width:0}
+.day-card.enabled{border-color:#93b4df}
+.day-heading{padding:14px 15px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+.day-title{color:var(--primary-dark);font-size:13px;font-weight:800}
+.day-toggle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer}
+.day-toggle input,.bulk-day-option input{accent-color:var(--primary)}
+.day-content{padding:14px}
+.day-schedule-status,.day-disabled{padding:14px 5px;text-align:center;color:#94a3b8;font-size:11px}
+.bulk-editor{border:1px solid #cbd9eb;background:#f8fbff;border-radius:10px;padding:15px;margin-bottom:18px}
+.bulk-editor-title{font-size:12px;font-weight:800;color:var(--primary-dark);margin-bottom:5px}
+.bulk-days{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0}
+.bulk-day-option{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#334155;font-weight:700}
+.bulk-day-option input{width:15px;height:15px}
+.bulk-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.bulk-fields .control{min-height:38px;font-size:12px}
+.bulk-editor .btn{margin-top:12px}
+.bulk-empty{color:var(--muted);font-size:11px}
+.range-list,.activity-list{display:flex;flex-direction:column;gap:12px}
+.range-item{border:1px solid #e5eaf1;background:#fbfdff;border-radius:9px;padding:12px}
+.range-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px}
+.range-label{font-size:11px;font-weight:800;color:var(--primary)}
+.range-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.range-fields .field label{font-size:10px}
+.range-fields .control{min-height:37px;padding:8px;font-size:12px}
+.range-summary{margin-top:9px;font-size:10px;color:var(--muted)}
+.day-actions{margin-top:12px}
+.remove-range{border:0;background:transparent;color:var(--red);cursor:pointer;font-size:11px;font-weight:700}
+.activity-item{display:grid;grid-template-columns:minmax(130px,1.4fr) minmax(100px,.8fr) minmax(130px,1fr) auto;align-items:center;gap:12px;border:1px solid var(--border);border-radius:9px;padding:12px}
+.activity-name{font-weight:800;font-size:12px;color:var(--primary-dark)}
+.activity-detail{color:var(--muted);font-size:10px;margin-top:4px}
+.activity-time{font-size:11px;font-weight:700;color:#334155}
+.empty-state{text-align:center;color:var(--muted);padding:28px 12px;font-size:12px}
+.empty-state i{font-size:25px;display:block;margin-bottom:10px;color:#94a3b8}
+.activity-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-top:18px;padding-top:18px;border-top:1px solid var(--border)}
+.activity-form .control{min-height:39px;font-size:11px;padding:8px}
+.activity-form label{font-size:10px}
+.preview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.preview-card,.summary-card{border:1px solid var(--border);border-radius:10px;padding:15px;background:#fbfdff}
+.preview-card span{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-bottom:8px}
+.preview-card strong{font-size:22px;color:var(--primary-dark)}
+.preview-card small{display:block;margin-top:5px;color:var(--muted);font-size:10px}
+.preview-table-wrap{overflow-x:auto;margin-top:17px}
+.preview-table{width:100%;min-width:600px;border-collapse:collapse}
+.preview-table th,.preview-table td{padding:11px 13px;border-bottom:1px solid var(--border);text-align:left;font-size:11px}
+.preview-table th{background:#f8fafc;color:var(--muted);text-transform:uppercase;font-size:10px}
+.preview-table td strong{color:var(--primary-dark)}
+.toast-container{position:fixed;top:82px;right:20px;z-index:200;display:flex;flex-direction:column;gap:9px}
+.toast{padding:13px 17px;border-radius:8px;color:white;background:#1f2937;box-shadow:0 5px 20px rgba(0,0,0,.15);max-width:360px;font-size:12px;line-height:1.5}
+.toast.success{background:#166534}.toast.error{background:#991b1b}.toast.warning{background:#9a3412}
+.loading-state{text-align:center;padding:55px 15px;color:var(--muted);font-size:13px}
+.loading-state i{margin-right:8px;color:var(--primary)}
+.wizard-progress{background:#fff;border:1px solid var(--border);border-radius:13px;padding:18px 20px;margin-bottom:18px;box-shadow:var(--shadow)}
+.wizard-progress-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.wizard-step-count{color:var(--muted);font-size:11px;font-weight:800}
+.wizard-progress-track{height:7px;background:#e8eef6;border-radius:20px;overflow:hidden}
+.wizard-progress-fill{height:100%;width:0;background:var(--primary);border-radius:20px;transition:width .2s}
+.wizard-step-links{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:15px}
+.wizard-step-link{border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--muted);padding:9px 5px;font-size:10px;font-weight:800;cursor:pointer;min-width:0}
+.wizard-step-link span{display:block;margin:0 auto 5px;width:22px;height:22px;line-height:22px;border-radius:50%;background:#edf2f7}
+.wizard-step-link.active{border-color:#8db0dc;color:var(--primary);background:#f4f8ff}
+.wizard-step-link.active span,.wizard-step-link.complete span{background:var(--primary);color:#fff}
+.wizard-step-link.complete{color:var(--primary)}
+.wizard-step{display:none}
+.wizard-step.active{display:block;animation:wizardFade .18s ease}
+@keyframes wizardFade{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.wizard-step-heading{display:flex;align-items:flex-start;gap:13px;margin:0 0 17px;padding:2px 2px 5px}
+.wizard-step-icon{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:11px;background:var(--blue-bg);color:var(--primary);font-size:17px}
+.wizard-step-heading h2{margin:0 0 5px;color:var(--primary-dark);font-size:19px}
+.wizard-step-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.wizard-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;margin-top:18px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.wizard-navigation .save-message{flex:1;color:var(--muted);font-size:11px}
+.wizard-nav-actions{display:flex;gap:9px}
+.requirement-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+.requirement-toolbar .field{min-width:190px;flex:1}
+.requirement-list{display:flex;flex-direction:column;gap:12px}
+.requirement-card{border:1px solid var(--border);border-radius:10px;padding:15px;background:#fff}
+.requirement-card h3{font-size:13px;color:var(--primary-dark);margin:0 0 5px}
+.requirement-card .scope-label{font-size:10px;color:var(--muted);margin-bottom:12px}
+.requirement-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.requirement-fields .field label{font-size:10px}
+.requirement-fields .control{min-height:37px;font-size:12px;padding:8px}
+
+.preference-matrix{grid-column:1/-1;border:1px solid var(--border);border-radius:9px;padding:12px;background:#fbfdff}
+.preference-matrix-title{font-size:10px;font-weight:800;color:var(--primary-dark);margin-bottom:5px}
+.preference-matrix-help{font-size:10px;color:var(--muted);line-height:1.5;margin-bottom:10px}
+.preference-day{display:grid;grid-template-columns:105px repeat(8,minmax(38px,1fr));gap:6px;align-items:center;padding:7px 0;border-top:1px solid #edf1f6}
+.preference-day-name{font-size:10px;font-weight:800;color:#334155}
+.preference-cell{display:flex;align-items:center;justify-content:center;gap:4px;font-size:9px;color:#475569}
+.preference-cell input{accent-color:var(--primary);width:14px;height:14px}
+.preference-empty{font-size:10px;color:var(--muted);padding:8px 0}
+@media(max-width:650px){.preference-day{grid-template-columns:78px repeat(8,minmax(30px,1fr));gap:3px}.preference-cell{font-size:8px}.preference-cell input{width:12px;height:12px}}
+.requirement-card-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.teacher-list{font-size:10px;color:var(--muted);line-height:1.5}
+.class-selection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.class-option{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:13px;font-size:12px;font-weight:700;background:#fff}
+.class-option input{accent-color:var(--primary);width:16px;height:16px}
+.status-message{padding:15px;border-radius:9px;border:1px solid var(--border);background:#f8fafc;color:#475569;font-size:12px;line-height:1.6}
+.status-message.warning{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.status-message.success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.status-message.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.scope-help{font-size:11px;color:var(--muted);line-height:1.6;margin:8px 0}
+@media(max-width:1000px){.activity-form{grid-template-columns:repeat(3,minmax(0,1fr))}.preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.requirement-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.wizard-step-links{grid-template-columns:repeat(4,minmax(0,1fr))}.class-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.page-container{padding:20px 13px 35px}.topbar{padding:12px 15px}.brand{font-size:14px}.page-heading{flex-direction:column}.page-heading h1{font-size:22px}.year-layout,.settings-grid,.days-grid{grid-template-columns:1fr}.panel-body{padding:15px}.panel-header{padding:16px}.activity-form{grid-template-columns:repeat(2,minmax(0,1fr))}.bulk-fields{grid-template-columns:1fr 1fr}.activity-item{grid-template-columns:1fr 1fr}.preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-actions{flex-wrap:wrap}.wizard-navigation{align-items:stretch;flex-direction:column}.wizard-nav-actions{width:100%}.wizard-nav-actions .btn{flex:1}}
+@media(max-width:480px){.wizard-progress{padding:14px}.wizard-step-links{grid-template-columns:repeat(2,minmax(0,1fr))}.range-fields,.requirement-fields{grid-template-columns:1fr 1fr}.activity-form,.bulk-fields{grid-template-columns:1fr}.class-selection-grid{grid-template-columns:1fr}.role-label{font-size:9px}}
+</style>
+</head>
+
+<body>
+<div id="schoolSidebarContainer"></div>
+<main class="school-main-content">
+<header class="topbar">
+    <div class="brand"><div class="brand-icon"><i class="fas fa-calendar-days"></i></div><span>Fila Grades System</span></div>
+    <span class="role-label">SCHOOL ADMIN</span>
+</header>
+
+<div class="page-container">
+<section class="page-heading">
+    <div>
+        <h1>Timetable Configuration</h1>
+        <p>Configure operating days, lesson periods, requirements, class selection and timetable generation.</p>
+        <div class="school-name" id="schoolName"><i class="fas fa-school"></i> School timetable settings</div>
+    </div>
+    <button class="btn btn-light" id="refreshBtn"><i class="fas fa-rotate"></i> Refresh</button>
+</section>
+
+<div id="pageLoading" class="panel"><div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Loading timetable configuration...</div></div>
+
+<div id="configurationContent" hidden>
+<div class="wizard-progress">
+    <div class="wizard-progress-top">
+        <strong id="wizardCurrentTitle">Academic Year</strong>
+        <span class="wizard-step-count" id="wizardStepCount">PAGE 1 OF 11</span>
+    </div>
+    <div class="wizard-progress-track"><div class="wizard-progress-fill" id="wizardProgressFill"></div></div>
+    <nav class="wizard-step-links" id="wizardStepLinks" aria-label="Timetable configuration pages">
+        <button type="button" class="wizard-step-link active" data-go-step="0"><span>1</span>Academic year</button>
+        <button type="button" class="wizard-step-link" data-go-step="1"><span>2</span>Operating days</button>
+        <button type="button" class="wizard-step-link" data-go-step="2"><span>3</span>Curricular</button>
+        <button type="button" class="wizard-step-link" data-go-step="3"><span>4</span>Co-curricular</button>
+        <button type="button" class="wizard-step-link" data-go-step="4"><span>5</span>Activities</button>
+        <button type="button" class="wizard-step-link" data-go-step="5"><span>6</span>Limits</button>
+        <button type="button" class="wizard-step-link" data-go-step="6"><span>7</span>Requirements</button>
+        <button type="button" class="wizard-step-link" data-go-step="7"><span>8</span>Review</button>
+        <button type="button" class="wizard-step-link" data-go-step="8"><span>9</span>Classes</button>
+        <button type="button" class="wizard-step-link" data-go-step="9"><span>10</span>Check</button>
+        <button type="button" class="wizard-step-link" data-go-step="10"><span>11</span>Generate</button>
+    </nav>
+</div>
+
+<!-- PAGE 1 -->
+<section class="wizard-step active" data-wizard-step="0">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-calendar-check"></i></div><div><h2>Academic Year</h2><p>Select the academic year for this timetable.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Academic Year Selection</h2><p>Each academic year has its own configuration and timetable versions.</p></div></div>
+    <div class="panel-body"><div class="year-layout">
+        <div class="field"><label for="academicYear">ACADEMIC YEAR</label><select class="control" id="academicYear"></select></div>
+        <div class="field"><label>ACADEMIC YEAR STATUS</label><div class="year-status"><span class="status-pill" id="yearStatus">—</span><span id="yearDates"></span></div></div>
+    </div>
+    <div class="info-strip">Timetable configuration belongs to an academic year, not an individual term.</div></div></section>
+</section>
+
+<!-- PAGE 2 -->
+<section class="wizard-step" data-wizard-step="1">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-calendar-week"></i></div><div><h2>Operating Days</h2><p>Choose the days on which the school operates.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Weekly Operating Calendar</h2><p>Enable the days included in the timetable.</p></div></div><div class="panel-body"><div class="days-grid" id="operatingDaysGrid"></div></div></section>
+</section>
+
+<!-- PAGE 3 -->
+<section class="wizard-step" data-wizard-step="2">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-book-open"></i></div><div><h2>Curricular Schedule</h2><p>Configure normal academic lesson time ranges.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Daily Curricular Time Ranges</h2><p>Different days may have different schedules.</p></div></div><div class="panel-body">
+        <div class="bulk-editor">
+            <div class="bulk-editor-title">Apply one curricular range to multiple days</div>
+            <div class="settings-note">Select the operating days that share the same schedule.</div>
+            <div class="bulk-days" id="curricularBulkDays"></div>
+            <div class="bulk-fields">
+                <div class="field"><label for="curricularBulkStart">START TIME</label><input class="control" type="time" id="curricularBulkStart" value="08:00"></div>
+                <div class="field"><label for="curricularBulkEnd">END TIME</label><input class="control" type="time" id="curricularBulkEnd" value="10:00"></div>
+                <div class="field"><label for="curricularBulkDuration">PERIOD DURATION (MINUTES)</label><input class="control" type="number" min="15" max="180" step="5" id="curricularBulkDuration" value="40"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-small" data-bulk-range="curricular"><i class="fas fa-layer-group"></i> Apply to selected days</button>
+        </div>
+        <div class="days-grid" id="curricularDaysGrid"></div>
+    </div></section>
+</section>
+
+<!-- PAGE 4 -->
+<section class="wizard-step" data-wizard-step="3">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-person-running"></i></div><div><h2>Co-curricular Schedule</h2><p>Configure separate time ranges for co-curricular lessons and activities. This schedule is optional.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Daily Co-curricular Time Ranges</h2><p>Configure practical and co-curricular periods.</p></div><span class="status-pill">OPTIONAL</span></div><div class="panel-body">
+        <div class="bulk-editor">
+            <div class="bulk-editor-title">Apply one co-curricular range to multiple days</div>
+            <div class="settings-note">Select days sharing the same schedule.</div>
+            <div class="bulk-days" id="coCurricularBulkDays"></div>
+            <div class="bulk-fields">
+                <div class="field"><label for="coCurricularBulkStart">START TIME</label><input class="control" type="time" id="coCurricularBulkStart" value="14:00"></div>
+                <div class="field"><label for="coCurricularBulkEnd">END TIME</label><input class="control" type="time" id="coCurricularBulkEnd" value="16:00"></div>
+                <div class="field"><label for="coCurricularBulkDuration">PERIOD DURATION (MINUTES)</label><input class="control" type="number" min="15" max="180" step="5" id="coCurricularBulkDuration" value="40"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-small" data-bulk-range="co_curricular"><i class="fas fa-layer-group"></i> Apply to selected days</button>
+        </div>
+        <div class="days-grid" id="coCurricularDaysGrid"></div>
+    </div></section>
+</section>
+
+<!-- PAGE 5 -->
+<section class="wizard-step" data-wizard-step="4">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-mug-hot"></i></div><div><h2>School Activities</h2><p>Add optional assembly, breaks, lunch, sports or other activities.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Daily Activities</h2><p>These activities are not lesson periods.</p></div><span class="status-pill">OPTIONAL</span></div><div class="panel-body">
+        <div class="activity-list" id="activityList"></div>
+        <div class="activity-form">
+            <div class="field"><label for="activityTitle">ACTIVITY NAME</label><input class="control" id="activityTitle" maxlength="120" placeholder="e.g. Morning Assembly"></div>
+            <div class="field"><label for="activityType">ACTIVITY TYPE</label><select class="control" id="activityType"><option value="assembly">Assembly</option><option value="break">Break</option><option value="lunch">Lunch</option><option value="sports">Sports</option><option value="other">Other</option></select></div>
+            <div class="field"><label>APPLY TO DAYS</label><div class="bulk-days" id="activityDaysChoices"></div></div>
+            <div class="field"><label for="activityStart">START TIME</label><input class="control" type="time" id="activityStart" value="10:00"></div>
+            <div class="field"><label for="activityEnd">END TIME</label><input class="control" type="time" id="activityEnd" value="10:30"></div>
+            <button class="btn btn-primary" id="addActivityBtn" type="button"><i class="fas fa-plus"></i> Add</button>
+        </div>
+        <div class="settings-note">Select one or more operating days. The activity is added to each selected day.</div>
+    </div></section>
+</section>
+
+<!-- PAGE 6 -->
+<section class="wizard-step" data-wizard-step="5">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-sliders"></i></div><div><h2>Timetable Limits</h2><p>Set the maximum lesson periods allowed per day and week.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>General Timetable Settings</h2><p>Limits apply to combined curricular and co-curricular lesson periods.</p></div></div><div class="panel-body">
+        <div class="settings-grid">
+            <div class="field"><label for="maxPeriodsPerDay">MAXIMUM PERIODS PER DAY</label><input class="control" type="number" id="maxPeriodsPerDay" min="1" max="20" value="8"><div class="settings-note">Maximum lesson periods in one day.</div></div>
+            <div class="field"><label for="maxPeriodsPerWeek">MAXIMUM PERIODS PER WEEK</label><input class="control" type="number" id="maxPeriodsPerWeek" min="1" max="100" value="40"><div class="settings-note">Maximum lesson periods across the week.</div></div>
+        </div>
+    </div></section>
+</section>
+
+<!-- PAGE 7: REQUIREMENTS -->
+<section class="wizard-step" data-wizard-step="6">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-list-check"></i></div><div><h2>Subject & Activity Requirements</h2><p>Set the weekly periods required for each class, subclass and subject.</p></div></div>
+    <div class="review-note">Assignment inheritance: a subclass-specific teacher assignment overrides the whole-class assignment. If no subclass-specific assignment exists, the subclass inherits the whole-class assignment. Multiple teachers assigned at the effective scope remain available.</div>
+    <section class="panel">
+        <div class="panel-header"><div><h2>Requirements for the Selected Academic Year</h2><p>Configure curricular subjects and co-curricular activities separately.</p></div><button class="btn btn-light btn-small" type="button" id="reloadRequirementsBtn"><i class="fas fa-rotate"></i> Reload</button></div>
+        <div class="panel-body">
+            <div class="requirement-toolbar">
+                <div class="field"><label for="requirementClass">CLASS</label><select class="control" id="requirementClass"><option value="">Select class</option></select></div>
+                <div class="field"><label for="requirementScope">REQUIREMENT SCOPE</label><select class="control" id="requirementScope"><option value="whole">Whole class</option><option value="subclass">Specific subclass</option></select></div>
+                <div class="field" id="requirementSubclassWrap" hidden><label for="requirementSubclass">SUBCLASS</label><select class="control" id="requirementSubclass"><option value="">Select subclass</option></select></div>
+                <div class="field"><label for="requirementCategory">CATEGORY</label><select class="control" id="requirementCategory"><option value="curricular">Curricular</option><option value="co_curricular">Co-curricular</option></select></div>
+            </div>
+            <p class="scope-help">A whole-class requirement is one class-wide requirement. It is not automatically duplicated for every subclass. Add a subclass-specific requirement only when that subclass needs a different weekly requirement.</p>
+            <div id="requirementAssignmentNotice" class="info-strip">Select a class to view its available subjects and effective teacher assignments.</div>
+            <div id="requirementList" class="requirement-list"><div class="empty-state">Load the requirements to begin.</div></div>
+            <div style="display:flex;justify-content:flex-end;margin-top:16px">
+                <button class="btn btn-primary" type="button" id="saveRequirementsBtn"><i class="fas fa-floppy-disk"></i> Save Requirements</button>
+            </div>
+        </div>
+    </section>
+</section>
+
+<!-- PAGE 8: REVIEW CONFIGURATION -->
+<section class="wizard-step" data-wizard-step="7">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-clipboard-check"></i></div><div><h2>Review Configuration</h2><p>Check the weekly period preview and configuration before saving.</p></div></div>
+    <div class="review-note">Save this configuration before proceeding to timetable checking. Saving configuration does not generate or publish a timetable.</div>
+    <section class="panel"><div class="panel-header"><div><h2>Configuration Summary & Period Preview</h2><p>Review the periods calculated from the configured time ranges.</p></div></div><div class="panel-body">
+        <div class="preview-grid">
+            <div class="preview-card"><span>OPERATING DAYS</span><strong id="previewDays">0</strong><small>Enabled days</small></div>
+            <div class="preview-card"><span>TIME RANGES</span><strong id="previewRanges">0</strong><small>Configured ranges</small></div>
+            <div class="preview-card"><span>WEEKLY PERIODS</span><strong id="previewPeriods">0</strong><small>Calculated periods</small></div>
+            <div class="preview-card"><span>SCHOOL ACTIVITIES</span><strong id="previewActivities">0</strong><small>Optional activities</small></div>
+        </div>
+        <div class="info-strip" id="reviewLimits"></div>
+        <div class="preview-table-wrap"><table class="preview-table"><thead><tr><th>Day</th><th>Category</th><th>Period</th><th>Start</th><th>End</th><th>Duration</th></tr></thead><tbody id="previewTableBody"><tr><td colspan="6">Configure schedules to see the preview.</td></tr></tbody></table></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn btn-primary" id="saveConfigurationBtn" type="button"><i class="fas fa-floppy-disk"></i> Save Configuration</button></div>
+    </div></section>
+</section>
+
+<!-- PAGE 9: SELECT CLASSES -->
+<section class="wizard-step" data-wizard-step="8">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-school"></i></div><div><h2>Select Classes</h2><p>Choose the classes whose timetables should be checked and generated in this batch.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Classes for This Generation</h2><p>Only selected classes should be affected by a future generation operation.</p></div><div><button class="btn btn-light btn-small" id="selectAllClassesBtn" type="button">Select all</button> <button class="btn btn-light btn-small" id="clearClassesBtn" type="button">Clear</button></div></div>
+    <div class="panel-body">
+        <div class="info-strip">Each selected class retains its own timetable. Subclasses are considered during checking and generation. Existing timetables for unselected classes must remain unchanged.</div>
+        <div class="class-selection-grid" id="generationClassesList" style="margin-top:16px"><div class="empty-state">Load classes first.</div></div>
+        <div class="settings-note" id="selectedClassCount">0 classes selected.</div>
+    </div></section>
+</section>
+
+<!-- PAGE 10: CHECK -->
+<section class="wizard-step" data-wizard-step="9">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-magnifying-glass-chart"></i></div><div><h2>Check & Review</h2><p>Review assignments, requirements and timetable feasibility before generation.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Timetable Feasibility Check</h2><p>The system must search alternative arrangements before concluding that a timetable is impossible.</p></div></div><div class="panel-body">
+        <div class="status-message warning" id="checkStatus">The feasibility-check backend has not yet been connected. No feasibility result has been calculated.</div>
+        <div style="margin-top:15px"><button class="btn btn-primary" id="runCheckBtn" type="button" disabled><i class="fas fa-check-double"></i> Check Selected Classes</button></div>
+        <div class="settings-note">The checker must distinguish a feasible arrangement, a feasible arrangement with warnings, an impossible arrangement after exhaustive search, and an incomplete search caused by a search limit.</div>
+    </div></section>
+</section>
+
+<!-- PAGE 11: GENERATE -->
+<section class="wizard-step" data-wizard-step="10">
+    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-calendar-plus"></i></div><div><h2>Generate Timetables</h2><p>Generate draft timetables for the selected classes after a successful feasibility check.</p></div></div>
+    <section class="panel"><div class="panel-header"><div><h2>Draft Generation</h2><p>Generation must not automatically publish the timetable.</p></div></div><div class="panel-body">
+        <div class="status-message warning" id="generationStatus">The timetable-generation backend has not yet been connected. No timetable has been generated.</div>
+        <div style="margin-top:15px"><button class="btn btn-primary" id="generateBtn" type="button" disabled><i class="fas fa-wand-magic-sparkles"></i> Generate Draft Timetables</button></div>
+        <div class="info-strip">A generated timetable must remain a draft until it has been reviewed and explicitly published. Publishing is a separate operation.</div>
+    </div></section>
+</section>
+
+<div class="wizard-navigation">
+    <div class="save-message" id="saveMessage">Changes have not yet been saved.</div>
+    <div class="wizard-nav-actions">
+        <button class="btn btn-light" id="prevStepBtn" type="button" disabled><i class="fas fa-arrow-left"></i> Previous</button>
+        <button class="btn btn-primary" id="nextStepBtn" type="button">Next <i class="fas fa-arrow-right"></i></button>
+        <button class="btn btn-primary" id="saveBtn" type="button" hidden><i class="fas fa-floppy-disk"></i> Save Configuration</button>
+    </div>
+</div>
+</div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+</main>
+
+<script src="../js/school-sidebar.js"></script>
+<script>
+"use strict";
+
+const API_URL="/api/school-admin/timetable/config";
+const REQUIREMENTS_API="/api/school-admin/timetable/requirements";
+const DAYS=[
+{id:1,name:"Monday"},{id:2,name:"Tuesday"},{id:3,name:"Wednesday"},
+{id:4,name:"Thursday"},{id:5,name:"Friday"},{id:6,name:"Saturday"},{id:7,name:"Sunday"}
+];
+const CATEGORY_LABELS={curricular:"Curricular",co_curricular:"Co-curricular"};
+const ACTIVITY_LABELS={assembly:"Assembly",break:"Break",lunch:"Lunch",sports:"Sports",other:"Other"};
+const $=id=>document.getElementById(id);
+
+let academicYears=[],selectedAcademicYearId=null;
+let state={maxPeriodsPerDay:8,maxPeriodsPerWeek:40,days:[],activities:[]};
+let isSaving=false,isLoading=false,isLoadingRequirements=false;
+let currentWizardStep=0;
+let requirementData=null;
+let requirementRows=[];
+let selectedGenerationClassIds=new Set();
+let requirementsSaved=false;
+
+const WIZARD_STEPS=[
+"Academic Year","Operating Days","Curricular Schedule","Co-curricular Schedule",
+"School Activities","Timetable Limits","Subject & Activity Requirements",
+"Review Configuration","Select Classes","Check & Review","Generate Timetables"
+];
+
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+}
+function showToast(message,type="success"){
+const toast=document.createElement("div");
+toast.className=`toast ${type}`;toast.textContent=message;
+$("toastContainer").appendChild(toast);setTimeout(()=>toast.remove(),4500);
+}
+function setLoading(value){$("pageLoading").hidden=!value;$("configurationContent").hidden=value;}
+function markUnsaved(){$("saveMessage").textContent="You have unsaved changes.";}
+function timeToMinutes(value){
+if(!/^\d{2}:\d{2}$/.test(String(value)))return null;
+const [h,m]=value.split(":").map(Number);
+if(h>23||m>59)return null;return h*60+m;
+}
+function minutesToTime(value){return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");}
+
+async function apiRequest(method="GET",payload=null,yearId=null,urlOverride=null){
+let url=urlOverride||API_URL;
+if(method==="GET"&&yearId)url+=(url.includes("?")?"&":"?")+"academic_year_id="+encodeURIComponent(yearId);
+const options={method,credentials:"same-origin",headers:{"Accept":"application/json"}};
+if(payload){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(payload);}
+const response=await fetch(url,options);
+let data;
+try{data=await response.json();}catch{throw new Error("The server returned an invalid response.");}
+if(response.status===401){window.location.href="../login.html";throw new Error("Your session has expired.");}
+if(response.status===403)throw new Error(data.message||"You are not authorized to access this page.");
+if(!response.ok||data.success===false)throw new Error(data.message||"The request could not be completed.");
+return data;
+}
+
+function createEmptyDays(){return DAYS.map(day=>({dayOfWeek:day.id,dayName:day.name,isEnabled:false,ranges:[]}));}
+function createRange(category="curricular"){return{category,startTime:category==="curricular"?"08:00":"14:00",endTime:category==="curricular"?"10:00":"16:00",periodMinutes:40};}
+function resetState(){state={maxPeriodsPerDay:8,maxPeriodsPerWeek:40,days:createEmptyDays(),activities:[]};}
+
+function renderAcademicYears(){
+$("academicYear").innerHTML=academicYears.map(y=>`<option value="${escapeHTML(y.id)}">${escapeHTML(y.year_name)}</option>`).join("");
+$("academicYear").value=String(selectedAcademicYearId);updateYearInformation();
+}
+function updateYearInformation(){
+const year=academicYears.find(y=>String(y.id)===String(selectedAcademicYearId));if(!year)return;
+$("yearStatus").textContent=year.status||"Unknown";
+const start=year.start_date?new Date(year.start_date).toLocaleDateString("en-GB"):"—";
+const end=year.end_date?new Date(year.end_date).toLocaleDateString("en-GB"):"—";
+$("yearDates").textContent=`${start} – ${end}`;
+}
+
+async function loadConfiguration(yearId=null){
+if(isLoading)return;
+isLoading=true;setLoading(true);
+try{
+const data=await apiRequest("GET",null,yearId);
+academicYears=Array.isArray(data.academicYears)?data.academicYears:[];
+if(!academicYears.length){
+$("pageLoading").innerHTML='<div class="empty-state"><i class="fas fa-calendar-xmark"></i><strong>No academic year found.</strong><p>Register an academic year before configuring a timetable.</p></div>';
+return;
+}
+selectedAcademicYearId=data.selectedAcademicYear?.id??academicYears[0].id;
+renderAcademicYears();
+if(data.configuration){
+const c=data.configuration;
+state.maxPeriodsPerDay=Number(c.settings.maxPeriodsPerDay)||8;
+state.maxPeriodsPerWeek=Number(c.settings.maxPeriodsPerWeek)||40;
+state.days=Array.isArray(c.days)?c.days:createEmptyDays();
+state.activities=Array.isArray(c.activities)?c.activities:[];
+$("saveMessage").textContent="Saved configuration loaded successfully.";
+}else{resetState();$("saveMessage").textContent="No configuration has been saved for this academic year.";}
+renderAll();showWizardStep(currentWizardStep);
+$("schoolName").innerHTML='<i class="fas fa-school"></i> Timetable for '+escapeHTML(data.selectedAcademicYear?.year_name||"Selected academic year");
+setLoading(false);
+}catch(error){
+$("pageLoading").innerHTML=`<div class="empty-state"><i class="fas fa-circle-exclamation"></i><strong>Unable to load timetable configuration.</strong><p>${escapeHTML(error.message)}</p><button class="btn btn-light" onclick="location.reload()">Retry</button></div>`;
+showToast(error.message,"error");
+}finally{isLoading=false;}
+}
+
+function renderSettings(){
+$("maxPeriodsPerDay").value=state.maxPeriodsPerDay;
+$("maxPeriodsPerWeek").value=state.maxPeriodsPerWeek;
+}
+function renderOperatingDays(){
+$("operatingDaysGrid").innerHTML=state.days.map(day=>`
+<article class="day-card ${day.isEnabled?"enabled":""}">
+<div class="day-heading"><span class="day-title">${escapeHTML(day.dayName)}</span>
+<label class="day-toggle"><input type="checkbox" data-action="toggle-day" data-day="${day.dayOfWeek}" ${day.isEnabled?"checked":""}> Operating day</label></div>
+<div class="day-content"><div class="day-schedule-status">${day.isEnabled?"Enabled. Configure lesson times on the next pages.":"Disabled. No lessons will be scheduled on this day."}</div></div>
+</article>`).join("");
+}
+function renderBulkDayChoices(containerId,name){
+const enabled=state.days.filter(d=>d.isEnabled);
+$(containerId).innerHTML=enabled.length?enabled.map(d=>`<label class="bulk-day-option"><input type="checkbox" name="${name}" value="${d.dayOfWeek}">${escapeHTML(d.dayName)}</label>`).join(""):'<span class="bulk-empty">Enable operating days first.</span>';
+}
+function getSelectedBulkDays(name){return[...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x=>Number(x.value));}
+
+function rangeSummary(range){
+const start=timeToMinutes(range.startTime),end=timeToMinutes(range.endTime),duration=Number(range.periodMinutes);
+if(start===null||end===null||end<=start||!Number.isInteger(duration)||duration<=0)return"Enter valid times and period duration.";
+if((end-start)%duration!==0)return"Time range must divide exactly into complete periods.";
+return`${(end-start)/duration} periods · ${duration} minutes each`;
+}
+function renderRange(day,range,index,visibleIndex,label){
+return`<div class="range-item"><div class="range-top"><span class="range-label">${escapeHTML(label)} Range ${visibleIndex+1}</span>
+<button type="button" class="remove-range" data-action="remove-range" data-day="${day.dayOfWeek}" data-index="${index}"><i class="fas fa-trash"></i> Remove</button></div>
+<div class="range-fields">
+<div class="field"><label>START TIME</label><input class="control" type="time" value="${escapeHTML(range.startTime)}" data-field="startTime" data-day="${day.dayOfWeek}" data-index="${index}"></div>
+<div class="field"><label>END TIME</label><input class="control" type="time" value="${escapeHTML(range.endTime)}" data-field="endTime" data-day="${day.dayOfWeek}" data-index="${index}"></div>
+<div class="field"><label>PERIOD DURATION (MINUTES)</label><input class="control" type="number" min="15" max="180" step="5" value="${escapeHTML(range.periodMinutes)}" data-field="periodMinutes" data-day="${day.dayOfWeek}" data-index="${index}"></div>
+</div><div class="range-summary" data-range-summary>${escapeHTML(rangeSummary(range))}</div></div>`;
+}
+function renderCategoryDays(category,targetId){
+const bulk=category==="curricular";
+renderBulkDayChoices(bulk?"curricularBulkDays":"coCurricularBulkDays",bulk?"curricularBulkDay":"coCurricularBulkDay");
+const label=CATEGORY_LABELS[category];
+$(targetId).innerHTML=state.days.map(day=>{
+const ranges=day.ranges.map((range,index)=>({range,index})).filter(x=>x.range.category===category);
+return`<article class="day-card ${day.isEnabled?"enabled":""}"><div class="day-heading"><span class="day-title">${escapeHTML(day.dayName)}</span><span class="status-pill">${day.isEnabled?"ENABLED":"DISABLED"}</span></div>
+<div class="day-content">${day.isEnabled?`<div class="range-list">${ranges.map((x,i)=>renderRange(day,x.range,x.index,i,label)).join("")}</div>
+<div class="day-actions"><button type="button" class="btn btn-light btn-small" data-action="add-range" data-category="${category}" data-day="${day.dayOfWeek}"><i class="fas fa-plus"></i> Add ${escapeHTML(label)} range</button></div>`:'<div class="day-disabled">This day is disabled.</div>'}</div></article>`;
+}).join("");
+}
+function renderActivityDayOptions(){
+renderBulkDayChoices("activityDaysChoices","activityBulkDay");
+$("addActivityBtn").disabled=!state.days.some(d=>d.isEnabled);
+}
+function renderActivities(){
+if(!state.activities.length){$("activityList").innerHTML='<div class="empty-state"><i class="fas fa-calendar-plus"></i>No optional activities have been added.</div>';return;}
+const groups=new Map();
+state.activities.forEach((a,index)=>{
+const key=[a.title,a.activityType,a.startTime,a.endTime].join("|");
+if(!groups.has(key))groups.set(key,{...a,indices:[],dayNames:[]});
+const g=groups.get(key);g.indices.push(index);
+const day=DAYS.find(d=>d.id===Number(a.dayOfWeek));if(day&&!g.dayNames.includes(day.name))g.dayNames.push(day.name);
+});
+$("activityList").innerHTML=[...groups.values()].map(a=>`
+<div class="activity-item"><div><div class="activity-name">${escapeHTML(a.title)}</div><div class="activity-detail">${escapeHTML(ACTIVITY_LABELS[a.activityType]||"Other")}</div></div>
+<div class="activity-detail">${escapeHTML(a.dayNames.join(", "))}</div><div class="activity-time">${escapeHTML(a.startTime)} – ${escapeHTML(a.endTime)}</div>
+<button type="button" class="btn btn-danger btn-small" data-action="remove-activity-group" data-indices="${a.indices.join(",")}"><i class="fas fa-trash"></i></button></div>`).join("");
+}
+function addActivity(){
+const title=$("activityTitle").value.trim(),activityType=$("activityType").value;
+const days=getSelectedBulkDays("activityBulkDay"),startTime=$("activityStart").value,endTime=$("activityEnd").value;
+if(!title)return showToast("Enter an activity name.","warning");
+if(!days.length)return showToast("Select at least one operating day.","warning");
+if(timeToMinutes(startTime)===null||timeToMinutes(endTime)===null||timeToMinutes(endTime)<=timeToMinutes(startTime))return showToast("Enter a valid activity time range.","warning");
+days.forEach(dayOfWeek=>state.activities.push({title,activityType,dayOfWeek,startTime,endTime,appliesToAll:true}));
+$("activityTitle").value="";document.querySelectorAll('input[name="activityBulkDay"]').forEach(x=>x.checked=false);
+renderActivities();renderPreview();markUnsaved();showToast(`Activity added to ${days.length} day(s).`);
+}
+function calculatePeriods(){
+const rows=[];
+state.days.forEach(day=>{
+if(!day.isEnabled)return;
+day.ranges.forEach(range=>{
+const start=timeToMinutes(range.startTime),end=timeToMinutes(range.endTime),duration=Number(range.periodMinutes);
+if(start===null||end===null||end<=start||!Number.isInteger(duration)||duration<=0||(end-start)%duration!==0)return;
+for(let p=1;p<=(end-start)/duration;p++){const s=start+(p-1)*duration;rows.push({dayName:day.dayName,category:range.category,period:p,start:minutesToTime(s),end:minutesToTime(s+duration),duration});}
+});
+});
+return rows;
+}
+function renderPreview(){
+const enabled=state.days.filter(d=>d.isEnabled),ranges=enabled.reduce((n,d)=>n+d.ranges.length,0),periods=calculatePeriods();
+$("previewDays").textContent=enabled.length;$("previewRanges").textContent=ranges;
+$("previewPeriods").textContent=periods.length;$("previewActivities").textContent=state.activities.length;
+$("reviewLimits").textContent=`Limits: ${state.maxPeriodsPerDay} periods per day · ${state.maxPeriodsPerWeek} periods per week`;
+$("previewTableBody").innerHTML=periods.length?periods.map(x=>`<tr><td><strong>${escapeHTML(x.dayName)}</strong></td><td>${escapeHTML(CATEGORY_LABELS[x.category])}</td><td>${x.period}</td><td>${x.start}</td><td>${x.end}</td><td>${x.duration} minutes</td></tr>`).join(""):'<tr><td colspan="6">Configure valid lesson time ranges to generate a period preview.</td></tr>';
+}
+function renderAll(){renderSettings();renderOperatingDays();renderCategoryDays("curricular","curricularDaysGrid");renderCategoryDays("co_curricular","coCurricularDaysGrid");renderActivityDayOptions();renderActivities();renderPreview();}
+
+$("operatingDaysGrid").addEventListener("change",event=>{
+const t=event.target;if(t.dataset.action!=="toggle-day")return;
+const day=state.days.find(d=>d.dayOfWeek===Number(t.dataset.day));if(!day)return;
+day.isEnabled=t.checked;renderAll();markUnsaved();
+});
+function applyBulkRange(category){
+const prefix=category==="curricular"?"curricular":"coCurricular",name=category==="curricular"?"curricularBulkDay":"coCurricularBulkDay";
+const days=getSelectedBulkDays(name),startTime=$(prefix+"BulkStart").value,endTime=$(prefix+"BulkEnd").value,duration=Number($(prefix+"BulkDuration").value);
+if(!days.length)return showToast("Select at least one operating day.","warning");
+if(timeToMinutes(startTime)===null||timeToMinutes(endTime)===null||timeToMinutes(endTime)<=timeToMinutes(startTime))return showToast("Enter valid start and end times.","warning");
+if(!Number.isInteger(duration)||duration<15||duration>180)return showToast("Period duration must be between 15 and 180 minutes.","warning");
+days.forEach(id=>{const d=state.days.find(x=>x.dayOfWeek===id&&x.isEnabled);if(d)d.ranges.push({category,startTime,endTime,periodMinutes:duration});});
+document.querySelectorAll(`input[name="${name}"]`).forEach(x=>x.checked=false);
+renderAll();markUnsaved();showToast(`${CATEGORY_LABELS[category]} range applied to ${days.length} day(s).`);
+}
+function updateRange(control){
+const day=state.days.find(d=>d.dayOfWeek===Number(control.dataset.day));if(!day)return;
+const range=day.ranges[Number(control.dataset.index)];if(!range)return;
+range[control.dataset.field]=control.dataset.field==="periodMinutes"?Number(control.value):control.value;
+const summary=control.closest(".range-item")?.querySelector("[data-range-summary]");if(summary)summary.textContent=rangeSummary(range);
+renderPreview();markUnsaved();
+}
+function attachRangeEvents(gridId){
+const grid=$(gridId);
+grid.addEventListener("input",e=>{if(e.target.dataset.field)updateRange(e.target);});
+grid.addEventListener("change",e=>{if(e.target.dataset.field)updateRange(e.target);});
+grid.addEventListener("click",e=>{
+const b=e.target.closest("[data-action]");if(!b)return;
+const day=state.days.find(d=>d.dayOfWeek===Number(b.dataset.day));if(!day)return;
+if(b.dataset.action==="add-range")day.ranges.push(createRange(b.dataset.category));
+if(b.dataset.action==="remove-range")day.ranges.splice(Number(b.dataset.index),1);
+renderAll();markUnsaved();
+});
+}
+attachRangeEvents("curricularDaysGrid");attachRangeEvents("coCurricularDaysGrid");
+document.querySelectorAll("[data-bulk-range]").forEach(b=>b.addEventListener("click",()=>applyBulkRange(b.dataset.bulkRange)));
+$("addActivityBtn").addEventListener("click",addActivity);
+$("activityList").addEventListener("click",e=>{
+const b=e.target.closest("[data-action='remove-activity-group']");if(!b)return;
+b.dataset.indices.split(",").map(Number).sort((a,c)=>c-a).forEach(i=>state.activities.splice(i,1));
+renderActivities();renderPreview();markUnsaved();
+});
+$("maxPeriodsPerDay").addEventListener("input",e=>{state.maxPeriodsPerDay=Number(e.target.value);renderPreview();markUnsaved();});
+$("maxPeriodsPerWeek").addEventListener("input",e=>{state.maxPeriodsPerWeek=Number(e.target.value);renderPreview();markUnsaved();});
+
+function validateBeforeSave(){
+if(!selectedAcademicYearId)throw new Error("Select an academic year.");
+const maxDay=Number(state.maxPeriodsPerDay),maxWeek=Number(state.maxPeriodsPerWeek);
+if(!Number.isInteger(maxDay)||maxDay<1||maxDay>20)throw new Error("Maximum periods per day must be between 1 and 20.");
+if(!Number.isInteger(maxWeek)||maxWeek<1||maxWeek>100)throw new Error("Maximum periods per week must be between 1 and 100.");
+const enabled=state.days.filter(d=>d.isEnabled);if(!enabled.length)throw new Error("Select at least one operating day.");
+let weekly=0;
+for(const day of enabled){
+if(!day.ranges.length)throw new Error(`${day.dayName} is enabled but has no lesson time range.`);
+const ranges=[];let daily=0;
+for(const r of day.ranges){
+const s=timeToMinutes(r.startTime),e=timeToMinutes(r.endTime),m=Number(r.periodMinutes);
+if(s===null||e===null||e<=s)throw new Error(`${day.dayName}: enter valid lesson times.`);
+if(!Number.isInteger(m)||m<15||m>180)throw new Error(`${day.dayName}: period duration must be between 15 and 180 minutes.`);
+if((e-s)%m!==0)throw new Error(`${day.dayName}: time range must divide exactly into complete periods.`);
+ranges.push({start:s,end:e});daily+=(e-s)/m;
+}
+ranges.sort((a,b)=>a.start-b.start);
+for(let i=1;i<ranges.length;i++)if(ranges[i].start<ranges[i-1].end)throw new Error(`${day.dayName}: lesson time ranges overlap.`);
+if(daily>maxDay)throw new Error(`${day.dayName} has ${daily} periods, exceeding the daily limit of ${maxDay}.`);
+weekly+=daily;
+}
+if(weekly>maxWeek)throw new Error(`The schedule has ${weekly} periods, exceeding the weekly limit of ${maxWeek}.`);
+for(const a of state.activities){
+const day=state.days.find(d=>d.dayOfWeek===Number(a.dayOfWeek));
+if(!day?.isEnabled)throw new Error(`${a.title} is assigned to a disabled day.`);
+const s=timeToMinutes(a.startTime),e=timeToMinutes(a.endTime);
+if(s===null||e===null||e<=s)throw new Error(`${a.title} has an invalid time range.`);
+if(day.ranges.some(r=>s<timeToMinutes(r.endTime)&&e>timeToMinutes(r.startTime)))throw new Error(`${a.title} overlaps a lesson time range on ${day.dayName}.`);
+}
+return true;
+}
+async function saveConfiguration(){
+if(isSaving)return;
+try{validateBeforeSave();}catch(e){showToast(e.message,"warning");return;}
+const payload={
+academicYearId:Number(selectedAcademicYearId),
+maxPeriodsPerDay:Number(state.maxPeriodsPerDay),
+maxPeriodsPerWeek:Number(state.maxPeriodsPerWeek),
+days:state.days.map(d=>({dayOfWeek:d.dayOfWeek,isEnabled:d.isEnabled,ranges:d.ranges.map(r=>({category:r.category,startTime:r.startTime,endTime:r.endTime,periodMinutes:Number(r.periodMinutes)}))})),
+activities:state.activities.map(a=>({title:a.title,activityType:a.activityType,dayOfWeek:Number(a.dayOfWeek),startTime:a.startTime,endTime:a.endTime,appliesToAll:true}))
+};
+isSaving=true;$("saveConfigurationBtn").disabled=true;$("saveBtn").disabled=true;
+try{
+const data=await apiRequest("PUT",payload);
+showToast(data.message||"Timetable configuration saved successfully.");
+$("saveMessage").textContent=`Saved successfully at ${new Date().toLocaleTimeString()}.`;
+await loadConfiguration(selectedAcademicYearId);
+}catch(e){showToast(e.message,"error");}
+finally{isSaving=false;$("saveConfigurationBtn").disabled=false;$("saveBtn").disabled=false;}
+}
+$("saveConfigurationBtn").addEventListener("click",saveConfiguration);
+$("saveBtn").addEventListener("click",saveConfiguration);
+
+/* =====================================================
+   REQUIREMENTS API AND RENDERING
+===================================================== */
+function getField(obj,...keys){
+for(const key of keys)if(obj&&obj[key]!==undefined&&obj[key]!==null)return obj[key];
+return null;
+}
+function classIdOf(x){return Number(getField(x,"class_id","classId","id"));}
+function classNameOf(x){return getField(x,"class_name","className","name")||`Class ${classIdOf(x)}`;}
+function subclassIdOf(x){return Number(getField(x,"subclass_id","subclassId","id"));}
+function subclassNameOf(x){return getField(x,"subclass_name","subclassName","name")||"Subclass";}
+function teacherIdOf(x){return Number(getField(x,"teacher_id","teacherId"));}
+function teacherNameOf(x){return getField(x,"teacher_name","teacherName","full_name","fullName")||`Teacher ${teacherIdOf(x)}`;}
+function subjectIdOf(x){return Number(getField(x,"subject_id","subjectId","id"));}
+function subjectNameOf(x){return getField(x,"subject_name","subjectName","name")||"Subject";}
+function ccSubjectIdOf(x){return Number(getField(x,"co_curricular_subject_id","coCurricularSubjectId","id"));}
+function ccSubjectNameOf(x){return getField(x,"subject_name","subjectName","co_curricular_subject_name","coCurricularSubjectName","name")||"Co-curricular activity";}
+
+async function loadRequirements(){
+if(isLoadingRequirements||!selectedAcademicYearId)return;
+isLoadingRequirements=true;
+$("requirementList").innerHTML='<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Loading requirements and assignments...</div>';
+try{
+requirementData=await apiRequest("GET",null,null,`${REQUIREMENTS_API}?academic_year_id=${encodeURIComponent(selectedAcademicYearId)}`);
+const classes=requirementData.classes||[];
+$("requirementClass").innerHTML='<option value="">Select class</option>'+classes.map(c=>`<option value="${classIdOf(c)}">${escapeHTML(classNameOf(c))}</option>`).join("");
+renderGenerationClasses();
+renderRequirementList();
+}catch(e){
+$("requirementList").innerHTML=`<div class="status-message error">${escapeHTML(e.message)}</div>`;
+showToast("Unable to load requirements: "+e.message,"error");
+}finally{isLoadingRequirements=false;}
+}
+function subclassesForClass(id){
+return(requirementData?.subclasses||[]).filter(s=>Number(getField(s,"class_id","classId"))===Number(id));
+}
+function renderSubclassOptions(){
+const id=Number($("requirementClass").value);
+const subs=subclassesForClass(id);
+$("requirementSubclass").innerHTML='<option value="">Select subclass</option>'+subs.map(s=>`<option value="${subclassIdOf(s)}">${escapeHTML(subclassNameOf(s))}</option>`).join("");
+$("requirementSubclassWrap").hidden=$("requirementScope").value!=="subclass";
+}
+function getCurrentScope(){
+return{classId:Number($("requirementClass").value),subclassId:$("requirementScope").value==="subclass"?Number($("requirementSubclass").value):null};
+}
+function getRequirementsForCurrentScope(){
+if(!requirementData)return[];
+const scope=getCurrentScope(),category=$("requirementCategory").value;
+const saved=category==="curricular"?(requirementData.curricularRequirements||[]):(requirementData.coCurricularRequirements||[]);
+return saved.filter(r=>Number(getField(r,"class_id","classId"))===scope.classId&&
+(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId));
+}
+function getSubjectItems(category){
+return category==="curricular"?(requirementData?.subjects||[]):(requirementData?.coCurricularSubjects||[]);
+}
+function getEffectiveTeachers(category,classId,subclassId,subjectId){
+const key=category==="curricular"?"effectiveCurricularAssignments":"effectiveCoCurricularAssignments";
+return(requirementData?.[key]||[]).filter(a=>
+Number(getField(a,"class_id","classId"))===Number(classId)&&
+(getField(a,"subclass_id","subclassId")==null?subclassId===null:Number(getField(a,"subclass_id","subclassId"))===Number(subclassId))&&
+Number(getField(a,category==="curricular"?"subject_id":"co_curricular_subject_id",category==="curricular"?"subjectId":"coCurricularSubjectId"))===Number(subjectId)
+);
+}
+function getDayPeriodCounts(){
+const result=new Map();
+for(const day of (state.days||[])){
+if(!day.isEnabled){result.set(Number(day.dayOfWeek),0);continue;}
+let count=0;
+for(const range of [...(day.ranges||[])].sort((x,y)=>(timeToMinutes(x.startTime)||0)-(timeToMinutes(y.startTime)||0))){
+const start=timeToMinutes(range.startTime),end=timeToMinutes(range.endTime),duration=Number(range.periodMinutes);
+if(start!==null&&end!==null&&end>start&&Number.isInteger(duration)&&duration>0&&(end-start)%duration===0)count+=(end-start)/duration;
+}
+result.set(Number(day.dayOfWeek),count);
+}
+return result;
+}
+function preferredSlotsOf(req){
+const saved=getField(req||{},"preferred_slots","preferredSlots");
+if(Array.isArray(saved))return saved.map(x=>({day:Number(x.day??x.dayOfWeek),period:Number(x.period??x.periodNumber)})).filter(x=>x.day>=1&&x.day<=7&&x.period>0);
+const oldDay=getField(req||{},"preferred_day","preferredDay"),oldPeriod=getField(req||{},"preferred_period","preferredPeriod");
+return oldDay&&oldPeriod?[{day:Number(oldDay),period:Number(oldPeriod)}]:[];
+}
+function renderPreferredSlotsEditor(req,subjectId){
+const selected=new Set(preferredSlotsOf(req).map(x=>`${x.day}:${x.period}`));
+const counts=getDayPeriodCounts();
+const enabled=DAYS.filter(d=>(counts.get(d.id)||0)>0);
+if(!enabled.length)return `<div class="preference-matrix"><div class="preference-matrix-title">PREFERRED DAY & PERIOD COMBINATIONS</div><div class="preference-empty">Enable operating days and configure their lesson periods first.</div></div>`;
+const max=Math.max(...enabled.map(d=>counts.get(d.id)||0));
+return `<div class="preference-matrix"><div class="preference-matrix-title">PREFERRED DAY & PERIOD COMBINATIONS</div><div class="preference-matrix-help">Select any combinations you prefer. Leave all unchecked for no preference. Only periods available on each operating day are shown.</div>${enabled.map(day=>`<div class="preference-day" style="grid-template-columns:105px repeat(${max},minmax(38px,1fr))"><span class="preference-day-name">${day.name}</span>${Array.from({length:max},(_,i)=>{const period=i+1,available=period<=(counts.get(day.id)||0),checked=selected.has(`${day.id}:${period}`);return available?`<label class="preference-cell"><input type="checkbox" data-preference-slot data-subject="${subjectId}" data-day="${day.id}" data-period="${period}" ${checked?"checked":""}>P${period}</label>`:`<span></span>`;}).join("")}</div>`).join("")}</div>`;
+}
+
+function renderRequirementList(){
+if(!requirementData){$("requirementList").innerHTML='<div class="empty-state">Load the requirements first.</div>';return;}
+const scope=getCurrentScope(),category=$("requirementCategory").value;
+if(!scope.classId){$("requirementList").innerHTML='<div class="empty-state">Select a class to display its subjects.</div>';return;}
+if($("requirementScope").value==="subclass"&&!scope.subclassId){$("requirementList").innerHTML='<div class="empty-state">Select a subclass.</div>';return;}
+const subjects=getSubjectItems(category);
+if(!subjects.length){$("requirementList").innerHTML='<div class="empty-state">No applicable subjects or co-curricular activities were returned for this school.</div>';return;}
+const saved=getRequirementsForCurrentScope();
+const key=category==="curricular"?"subject_id":"co_curricular_subject_id";
+$("requirementList").innerHTML=subjects.map(subject=>{
+const id=category==="curricular"?subjectIdOf(subject):ccSubjectIdOf(subject);
+const name=category==="curricular"?subjectNameOf(subject):ccSubjectNameOf(subject);
+const req=saved.find(r=>Number(getField(r,key,key==="subject_id"?"subjectId":"coCurricularSubjectId"))===id);
+const teachers=getEffectiveTeachers(category,scope.classId,scope.subclassId,id);
+const selectedTeacher=req?getField(req,"teacher_id","teacherId"):null;
+const teacherOptions=teachers.map(a=>({id:teacherIdOf(a),name:teacherNameOf(a)}));
+const uniqueTeachers=[...new Map(teacherOptions.map(t=>[t.id,t])).values()];
+const teacherSelect=category==="curricular"?`
+<div class="field"><label>ASSIGNED TEACHER</label><select class="control" data-req-field="teacherId" data-subject="${id}">
+<option value="">Use available assigned teachers</option>
+${uniqueTeachers.map(t=>`<option value="${t.id}" ${String(selectedTeacher)===String(t.id)?"selected":""}>${escapeHTML(t.name)}</option>`).join("")}
+</select><div class="teacher-list">${uniqueTeachers.length?uniqueTeachers.map(t=>escapeHTML(t.name)).join(", "):"No effective teacher assignment found."}</div></div>`:
+`<div class="field"><label>AVAILABLE TEACHERS</label><div class="teacher-list">${uniqueTeachers.length?uniqueTeachers.map(t=>escapeHTML(t.name)).join(", "):"No effective teacher assignment found."}</div></div>`;
+return`<article class="requirement-card" data-requirement-card data-category="${category}" data-subject="${id}">
+<h3>${escapeHTML(name)}</h3><div class="scope-label">${category==="curricular"?"Curricular subject":"Co-curricular activity"} · ${escapeHTML($("requirementScope").selectedOptions[0].textContent)}</div>
+<div class="requirement-fields">
+<div class="field"><label>PERIODS PER WEEK</label><input class="control" type="number" min="1" max="100" value="${req?Number(getField(req,"periods_per_week","periodsPerWeek"))||1:1}" data-req-field="periodsPerWeek"></div>
+<div class="field"><label>DOUBLE PERIODS PER WEEK</label><input class="control" type="number" min="0" max="50" value="${req?Number(getField(req,"double_periods_per_week","doublePeriodsPerWeek"))||0:0}" data-req-field="doublePeriodsPerWeek"></div>
+${renderPreferredSlotsEditor(req,id)}
+${teacherSelect}
+</div>
+<div class="requirement-card-footer"><label class="day-toggle"><input type="checkbox" data-req-field="isActive" ${req?getField(req,"is_active","isActive")!==false?"checked":"":"checked"}> Include in timetable</label>
+<span class="teacher-list">${uniqueTeachers.length} effective teacher assignment(s)</span></div>
+</article>`;
+}).join("");
+}
+function collectRequirementRows(){
+const scope=getCurrentScope(),category=$("requirementCategory").value;
+const result=[];
+document.querySelectorAll("[data-requirement-card]").forEach(card=>{
+const get=name=>card.querySelector(`[data-req-field="${name}"]`);
+const subjectId=Number(card.dataset.subject);
+const periods=Number(get("periodsPerWeek").value);
+const doubles=Number(get("doublePeriodsPerWeek").value);
+if(!Number.isInteger(periods)||periods<1)throw new Error("Periods per week must be at least 1.");
+if(!Number.isInteger(doubles)||doubles<0||doubles>Math.floor(periods/2))throw new Error("Double periods must be zero or no more than half the weekly periods.");
+const preferredSlots=[...card.querySelectorAll("[data-preference-slot]:checked")].map(input=>({day:Number(input.dataset.day),period:Number(input.dataset.period)}));
+const uniqueSlots=[...new Map(preferredSlots.map(slot=>[`${slot.day}:${slot.period}`,slot])).values()];
+const row={
+classId:scope.classId,
+subclassId:scope.subclassId,
+periodsPerWeek:periods,
+doublePeriodsPerWeek:doubles,
+preferredSlots:uniqueSlots,
+isActive:get("isActive").checked
+};
+if(category==="curricular"){
+row.subjectId=subjectId;
+const teacher=get("teacherId");
+row.teacherId=teacher?.value?Number(teacher.value):null;
+}else row.coCurricularSubjectId=subjectId;
+result.push(row);
+});
+return result;
+}
+async function saveRequirements(){
+if(!requirementData)return showToast("Load requirements first.","warning");
+const scope=getCurrentScope();
+if(!scope.classId)return showToast("Select a class first.","warning");
+if($("requirementScope").value==="subclass"&&!scope.subclassId)return showToast("Select a subclass.","warning");
+try{
+const rows=collectRequirementRows();
+const classIds=[...new Set(rows.map(r=>r.classId))];
+if(!classIds.length)return showToast("There are no requirements to save for this scope.","warning");
+const category=$("requirementCategory").value;
+const existing=requirementData;
+const currentScopeRows=rows;
+const otherCurricular=(existing.curricularRequirements||[]).filter(r=>
+!(Number(getField(r,"class_id","classId"))===scope.classId&&
+(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId)));
+const otherCo=(existing.coCurricularRequirements||[]).filter(r=>
+!(Number(getField(r,"class_id","classId"))===scope.classId&&
+(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId)));
+const toCurricular=r=>({
+classId:Number(getField(r,"class_id","classId")),
+subclassId:getField(r,"subclass_id","subclassId"),
+subjectId:Number(getField(r,"subject_id","subjectId")),
+periodsPerWeek:Number(getField(r,"periods_per_week","periodsPerWeek")),
+doublePeriodsPerWeek:Number(getField(r,"double_periods_per_week","doublePeriodsPerWeek"))||0,
+preferredSlots:preferredSlotsOf(r),
+teacherId:getField(r,"teacher_id","teacherId"),
+isActive:getField(r,"is_active","isActive")!==false
+});
+const toCo=r=>({
+classId:Number(getField(r,"class_id","classId")),
+subclassId:getField(r,"subclass_id","subclassId"),
+coCurricularSubjectId:Number(getField(r,"co_curricular_subject_id","coCurricularSubjectId")),
+periodsPerWeek:Number(getField(r,"periods_per_week","periodsPerWeek")),
+doublePeriodsPerWeek:Number(getField(r,"double_periods_per_week","doublePeriodsPerWeek"))||0,
+preferredSlots:preferredSlotsOf(r),
+isActive:getField(r,"is_active","isActive")!==false
+});
+const curricular=otherCurricular.map(toCurricular);
+const co=otherCo.map(toCo);
+if(category==="curricular")curricular.push(...currentScopeRows);else co.push(...currentScopeRows);
+await apiRequest("PUT",{
+academicYearId:Number(selectedAcademicYearId),
+selectedClassIds:[scope.classId],
+curricularRequirements:curricular.filter(r=>r.classId===scope.classId),
+coCurricularRequirements:co.filter(r=>r.classId===scope.classId)
+},null,REQUIREMENTS_API);
+requirementsSaved=true;
+$("saveMessage").textContent="Subject and activity requirements saved.";
+showToast("Requirements saved successfully.");
+await loadRequirements();
+}catch(e){showToast(e.message,"error");}
+}
+
+/* =====================================================
+   CLASS SELECTION
+===================================================== */
+function renderGenerationClasses(){
+const classes=requirementData?.classes||[];
+if(!classes.length){$("generationClassesList").innerHTML='<div class="empty-state">No classes are available.</div>';return;}
+$("generationClassesList").innerHTML=classes.map(c=>{
+const id=classIdOf(c);
+return`<label class="class-option"><input type="checkbox" data-generation-class="${id}" ${selectedGenerationClassIds.has(id)?"checked":""}>${escapeHTML(classNameOf(c))}</label>`;
+}).join("");
+updateSelectedClassCount();
+}
+function updateSelectedClassCount(){
+$("selectedClassCount").textContent=`${selectedGenerationClassIds.size} class(es) selected.`;
+}
+$("generationClassesList").addEventListener("change",e=>{
+const input=e.target.closest("[data-generation-class]");if(!input)return;
+const id=Number(input.dataset.generationClass);
+if(input.checked)selectedGenerationClassIds.add(id);else selectedGenerationClassIds.delete(id);
+updateSelectedClassCount();
+});
+$("selectAllClassesBtn").addEventListener("click",()=>{
+(requirementData?.classes||[]).forEach(c=>selectedGenerationClassIds.add(classIdOf(c)));
+renderGenerationClasses();
+});
+$("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.clear();renderGenerationClasses();});
+
+/* =====================================================
+   REQUIREMENT UI EVENTS
+===================================================== */
+$("requirementClass").addEventListener("change",()=>{renderSubclassOptions();renderRequirementList();});
+$("requirementScope").addEventListener("change",()=>{renderSubclassOptions();renderRequirementList();});
+$("requirementSubclass").addEventListener("change",renderRequirementList);
+$("requirementCategory").addEventListener("change",renderRequirementList);
+$("requirementList").addEventListener("input",e=>{if(e.target.matches("[data-req-field]")){requirementsSaved=false;markUnsaved();}});
+$("requirementList").addEventListener("change",e=>{if(e.target.matches("[data-req-field], [data-preference-slot]")){requirementsSaved=false;markUnsaved();}});
+$("reloadRequirementsBtn").addEventListener("click",loadRequirements);
+$("saveRequirementsBtn").addEventListener("click",saveRequirements);
+
+/* =====================================================
+   ACADEMIC YEAR CHANGE
+===================================================== */
+$("academicYear").addEventListener("change",async e=>{
+const next=e.target.value;
+if($("saveMessage").textContent.includes("unsaved")&&!confirm("You have unsaved changes. Discard them and load the selected academic year?")){
+e.target.value=String(selectedAcademicYearId);return;
+}
+selectedAcademicYearId=next;selectedGenerationClassIds.clear();
+updateYearInformation();requirementsSaved=false;
+await loadConfiguration(selectedAcademicYearId);
+requirementData=null;
+await loadRequirements();
+});
+
+/* =====================================================
+   WIZARD VALIDATION
+===================================================== */
+function validateWizardStep(step){
+if(step===0&&!selectedAcademicYearId)throw new Error("Select an academic year.");
+if(step===1&&!state.days.some(d=>d.isEnabled))throw new Error("Enable at least one operating day.");
+if(step===2||step===3){
+const category=step===2?"curricular":"co_curricular";
+const ranges=state.days.filter(d=>d.isEnabled).flatMap(d=>d.ranges.filter(r=>r.category===category).map(r=>({dayName:d.dayName,...r})));
+if(step===2&&!ranges.length)throw new Error("Add at least one curricular time range.");
+for(const r of ranges){
+const s=timeToMinutes(r.startTime),e=timeToMinutes(r.endTime),m=Number(r.periodMinutes);
+if(s===null||e===null||e<=s)throw new Error(`${r.dayName}: enter valid times.`);
+if(!Number.isInteger(m)||m<15||m>180)throw new Error(`${r.dayName}: period duration must be between 15 and 180 minutes.`);
+if((e-s)%m!==0)throw new Error(`${r.dayName}: time range must divide exactly into complete periods.`);
+}
+}
+if(step===4){
+for(const a of state.activities){
+const s=timeToMinutes(a.startTime),e=timeToMinutes(a.endTime);
+if(!a.title||s===null||e===null||e<=s)throw new Error("Check every activity name and time range.");
+}
+}
+if(step===5){
+const d=Number(state.maxPeriodsPerDay),w=Number(state.maxPeriodsPerWeek);
+if(!Number.isInteger(d)||d<1||d>20)throw new Error("Maximum periods per day must be between 1 and 20.");
+if(!Number.isInteger(w)||w<1||w>100)throw new Error("Maximum periods per week must be between 1 and 100.");
+}
+if(step===6&&!requirementData)throw new Error("Load the subject and activity requirements before continuing.");
+if(step===7)validateBeforeSave();
+if(step===8&&!selectedGenerationClassIds.size)throw new Error("Select at least one class for timetable checking.");
+return true;
+}
+function showWizardStep(step){
+currentWizardStep=Math.max(0,Math.min(WIZARD_STEPS.length-1,step));
+document.querySelectorAll("[data-wizard-step]").forEach(s=>s.classList.toggle("active",Number(s.dataset.wizardStep)===currentWizardStep));
+document.querySelectorAll("[data-go-step]").forEach(b=>{
+const i=Number(b.dataset.goStep);b.classList.toggle("active",i===currentWizardStep);b.classList.toggle("complete",i<currentWizardStep);
+b.setAttribute("aria-current",i===currentWizardStep?"step":"false");
+});
+$("wizardCurrentTitle").textContent=WIZARD_STEPS[currentWizardStep];
+$("wizardStepCount").textContent=`PAGE ${currentWizardStep+1} OF ${WIZARD_STEPS.length}`;
+$("wizardProgressFill").style.width=`${((currentWizardStep+1)/WIZARD_STEPS.length)*100}%`;
+$("prevStepBtn").disabled=currentWizardStep===0;
+$("nextStepBtn").hidden=currentWizardStep===WIZARD_STEPS.length-1;
+$("saveBtn").hidden=currentWizardStep!==7;
+window.scrollTo({top:0,behavior:"smooth"});
+}
+function goToNextWizardStep(){
+try{
+validateWizardStep(currentWizardStep);
+if(currentWizardStep===5&&!requirementData)loadRequirements();
+if(currentWizardStep===6&&!requirementsSaved){
+showToast("Save the requirements before proceeding to the class selection stage.","warning");return;
+}
+if(currentWizardStep===7&&!$("saveMessage").textContent.startsWith("Saved successfully")&&!$("saveMessage").textContent.startsWith("Saved configuration")){
+showToast("Save the timetable configuration before proceeding.","warning");return;
+}
+showWizardStep(currentWizardStep+1);
+}catch(e){showToast(e.message,"warning");}
+}
+$("nextStepBtn").addEventListener("click",goToNextWizardStep);
+$("prevStepBtn").addEventListener("click",()=>showWizardStep(currentWizardStep-1));
+$("wizardStepLinks").addEventListener("click",e=>{
+const b=e.target.closest("[data-go-step]");if(!b)return;
+const target=Number(b.dataset.goStep);
+if(target<=currentWizardStep){showWizardStep(target);return;}
+try{for(let i=currentWizardStep;i<target;i++)validateWizardStep(i);
+if(target>=7&&currentWizardStep<=6&&!requirementsSaved)throw new Error("Save requirements before proceeding.");
+if(target>=8&&!selectedGenerationClassIds.size)throw new Error("Select at least one class first.");
+showWizardStep(target);
+}catch(err){showToast(err.message,"warning");}
+});
+
+/* =====================================================
+   CHECK / GENERATE — NOT CONNECTED YET
+===================================================== */
+$("runCheckBtn").addEventListener("click",()=>{
+showToast("The feasibility-check API has not been implemented. No check was performed.","warning");
+});
+$("generateBtn").addEventListener("click",()=>{
+showToast("The timetable-generation API has not been implemented. Nothing was generated.","warning");
+});
+
+/* =====================================================
+   REFRESH
+===================================================== */
+async function reloadWithConfirmation(){
+if($("saveMessage").textContent.includes("unsaved")&&!confirm("Discard unsaved timetable changes and reload?"))return;
+await loadConfiguration(selectedAcademicYearId);
+requirementData=null;await loadRequirements();
+}
+$("refreshBtn").addEventListener("click",reloadWithConfirmation);
+
+/* =====================================================
+   INITIALIZE
+===================================================== */
+async function initializePage(){
+await loadConfiguration();
+if(selectedAcademicYearId)await loadRequirements();
+showWizardStep(0);
+}
+initializePage();
+</script>
+</body>
+</html>
