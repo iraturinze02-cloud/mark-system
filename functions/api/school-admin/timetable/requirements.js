@@ -46,8 +46,16 @@ function normalizeRequirement(item, category) {
     );
     const periodsPerWeek = Number(item.periodsPerWeek);
     const doublePeriodsPerWeek = Number(item.doublePeriodsPerWeek ?? 0);
-    const preferredDay = optionalPositiveInteger(item.preferredDay, "Preferred day");
-    const preferredPeriod = optionalPositiveInteger(item.preferredPeriod, "Preferred period");
+    const rawPreferredSlots = item.preferredSlots ?? item.preferred_slots ?? [];
+    if (!Array.isArray(rawPreferredSlots)) throw new Error("Preferred day and period combinations must be an array.");
+    const preferredSlots = rawPreferredSlots.map(slot => {
+        const day = positiveInteger(slot?.day ?? slot?.dayOfWeek, "Preferred day");
+        const period = positiveInteger(slot?.period ?? slot?.periodNumber, "Preferred period");
+        if (day < 1 || day > 7) throw new Error("Preferred day must be between 1 and 7.");
+        if (period > 30) throw new Error("Preferred period cannot be greater than 30.");
+        return { day, period };
+    });
+    const uniquePreferredSlots = [...new Map(preferredSlots.map(slot => [`${slot.day}:${slot.period}`, slot])).values()];
 
     if (!Number.isInteger(periodsPerWeek) || periodsPerWeek < 1 || periodsPerWeek > 100) {
         throw new Error("Periods per week must be between 1 and 100.");
@@ -59,12 +67,6 @@ function normalizeRequirement(item, category) {
     ) {
         throw new Error("Double periods must be zero or greater, and two periods must be available for every double period.");
     }
-    if (preferredDay !== null && (preferredDay < 1 || preferredDay > 7)) {
-        throw new Error("Preferred day must be between 1 and 7.");
-    }
-    if (preferredPeriod !== null && preferredPeriod < 1) {
-        throw new Error("Preferred period must be greater than zero.");
-    }
 
     return {
         classId,
@@ -72,8 +74,7 @@ function normalizeRequirement(item, category) {
         subjectId,
         periodsPerWeek,
         doublePeriodsPerWeek,
-        preferredDay,
-        preferredPeriod,
+        preferredSlots: uniquePreferredSlots,
         teacherId: category === "curricular"
             ? optionalPositiveInteger(item.teacherId, "Teacher")
             : null,
@@ -235,8 +236,11 @@ function mapSavedCurricular(row) {
         subjectId: Number(row.subject_id),
         periodsPerWeek: Number(row.periods_per_week),
         doublePeriodsPerWeek: Number(row.double_periods_per_week),
-        preferredDay: row.preferred_day === null ? null : Number(row.preferred_day),
-        preferredPeriod: row.preferred_period === null ? null : Number(row.preferred_period),
+        preferredSlots: Array.isArray(row.preferred_slots) ? row.preferred_slots : (
+            row.preferred_day !== null && row.preferred_period !== null
+                ? [{ day: Number(row.preferred_day), period: Number(row.preferred_period) }]
+                : []
+        ),
         teacherId: row.teacher_id === null ? null : Number(row.teacher_id),
         isActive: row.is_active
     };
@@ -250,8 +254,11 @@ function mapSavedCoCurricular(row) {
         coCurricularSubjectId: Number(row.co_curricular_subject_id),
         periodsPerWeek: Number(row.periods_per_week),
         doublePeriodsPerWeek: Number(row.double_periods_per_week),
-        preferredDay: row.preferred_day === null ? null : Number(row.preferred_day),
-        preferredPeriod: row.preferred_period === null ? null : Number(row.preferred_period),
+        preferredSlots: Array.isArray(row.preferred_slots) ? row.preferred_slots : (
+            row.preferred_day !== null && row.preferred_period !== null
+                ? [{ day: Number(row.preferred_day), period: Number(row.preferred_period) }]
+                : []
+        ),
         isActive: row.is_active
     };
 }
@@ -436,7 +443,7 @@ export async function onRequestGet(context) {
                 client.query(`
                     SELECT id, class_id, subclass_id, subject_id,
                            periods_per_week, double_periods_per_week,
-                           preferred_day, preferred_period, teacher_id, is_active
+                           preferred_day, preferred_period, preferred_slots, teacher_id, is_active
                     FROM timetable_subject_requirements
                     WHERE settings_id = $1 AND category = 'curricular'
                     ORDER BY class_id, subclass_id NULLS FIRST, subject_id
@@ -444,7 +451,7 @@ export async function onRequestGet(context) {
                 client.query(`
                     SELECT id, class_id, subclass_id, co_curricular_subject_id,
                            periods_per_week, double_periods_per_week,
-                           preferred_day, preferred_period, is_active
+                           preferred_day, preferred_period, preferred_slots, is_active
                     FROM timetable_co_curricular_requirements
                     WHERE settings_id = $1
                     ORDER BY class_id, subclass_id NULLS FIRST, co_curricular_subject_id
@@ -711,12 +718,12 @@ export async function onRequestPut(context) {
                 INSERT INTO timetable_subject_requirements (
                     settings_id, class_id, subclass_id, subject_id, category,
                     periods_per_week, double_periods_per_week,
-                    preferred_day, preferred_period, teacher_id, is_active, updated_at
-                ) VALUES ($1, $2, $3, $4, 'curricular', $5, $6, $7, $8, $9, $10, NOW())
+                    preferred_day, preferred_period, preferred_slots, teacher_id, is_active, updated_at
+                ) VALUES ($1, $2, $3, $4, 'curricular', $5, $6, NULL, NULL, $7::jsonb, $8, $9, NOW())
             `, [
                 settingsId, item.classId, item.subclassId, item.subjectId,
                 item.periodsPerWeek, item.doublePeriodsPerWeek,
-                item.preferredDay, item.preferredPeriod, item.teacherId, item.isActive
+                JSON.stringify(item.preferredSlots), item.teacherId, item.isActive
             ]);
         }
 
@@ -725,12 +732,12 @@ export async function onRequestPut(context) {
                 INSERT INTO timetable_co_curricular_requirements (
                     settings_id, school_id, academic_year_id, class_id, subclass_id,
                     co_curricular_subject_id, periods_per_week, double_periods_per_week,
-                    preferred_day, preferred_period, is_active, updated_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
+                    preferred_day, preferred_period, preferred_slots, is_active, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, NULL, $9::jsonb, $10, NOW())
             `, [
                 settingsId, schoolId, academicYearId, item.classId, item.subclassId,
-                item.subjectId, item.periodsPerWeek, item.doublePeriodsPerWeek, 
-                item.preferredDay, item.preferredPeriod, item.isActive
+                item.subjectId, item.periodsPerWeek, item.doublePeriodsPerWeek,
+                JSON.stringify(item.preferredSlots), item.isActive
             ]);
         }
 
