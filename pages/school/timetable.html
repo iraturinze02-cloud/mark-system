@@ -147,6 +147,149 @@ button,input,select{font:inherit}
 @media(max-width:760px){.wizard-step-links{grid-template-columns:repeat(4,minmax(0,1fr))}.class-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.page-container{padding:20px 13px 35px}.topbar{padding:12px 15px}.brand{font-size:14px}.page-heading{flex-direction:column}.page-heading h1{font-size:22px}.year-layout,.settings-grid,.days-grid{grid-template-columns:1fr}.panel-body{padding:15px}.panel-header{padding:16px}.activity-form{grid-template-columns:repeat(2,minmax(0,1fr))}.bulk-fields{grid-template-columns:1fr 1fr}.activity-item{grid-template-columns:1fr 1fr}.preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-actions{flex-wrap:wrap}.wizard-navigation{align-items:stretch;flex-direction:column}.wizard-nav-actions{width:100%}.wizard-nav-actions .btn{flex:1}}
 @media(max-width:480px){.wizard-progress{padding:14px}.wizard-step-links{grid-template-columns:repeat(2,minmax(0,1fr))}.range-fields,.requirement-fields{grid-template-columns:1fr 1fr}.activity-form,.bulk-fields{grid-template-columns:1fr}.class-selection-grid{grid-template-columns:1fr}.role-label{font-size:9px}}
+/* BULK REQUIREMENTS */
+
+.bulk-class-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px;
+}
+
+.bulk-class-group {
+    border: 1px solid #dce4ee;
+    border-radius: 12px;
+    padding: 14px;
+    background: #fff;
+}
+
+.bulk-class-group h3 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: #173f70;
+}
+
+.bulk-class-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.bulk-class-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.bulk-class-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px;
+    border: 1px solid #e1e7ef;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    background: #f9fbfd;
+}
+
+.bulk-class-option:has(input:checked) {
+    background: #eaf3ff;
+    border-color: #3981d8;
+    color: #174c87;
+}
+
+.bulk-class-option input {
+    accent-color: #2468ad;
+}
+
+.bulk-requirement-card {
+    border: 1px solid #dce4ee;
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 12px;
+}
+
+.bulk-requirement-card h3 {
+    margin: 0 0 5px;
+    color: #173f70;
+}
+
+.bulk-requirement-card .requirement-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.bulk-requirement-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e8edf3;
+}
+
+.bulk-subclass-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.bulk-subclass-row:last-child {
+    border-bottom: none;
+}
+
+.bulk-subclass-name {
+    font-weight: 600;
+    color: #263b53;
+}
+
+.bulk-status {
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: #eaf7ef;
+    color: #207443;
+}
+
+.bulk-status.override {
+    background: #fff4df;
+    color: #946200;
+}
+
+.bulk-assignment-conflict {
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #f0c5c5;
+    background: #fff5f5;
+    color: #963b3b;
+    margin-top: 10px;
+}
+
+.bulk-assignment-ok {
+    padding: 12px;
+    border-radius: 8px;
+    background: #edf8f1;
+    color: #276b42;
+}
+
+@media(max-width:600px) {
+    .bulk-class-options {
+        grid-template-columns: 1fr;
+    }
+
+    .bulk-subclass-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}    
 </style>
 </head>
 
@@ -275,29 +418,177 @@ button,input,select{font:inherit}
     </div></section>
 </section>
 
-<!-- PAGE 7: REQUIREMENTS -->
+<!-- PAGE 7: BULK SUBJECT & ACTIVITY REQUIREMENTS -->
 <section class="wizard-step" data-wizard-step="6">
-    <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-list-check"></i></div><div><h2>Subject & Activity Requirements</h2><p>Set the weekly periods required for each class, subclass and subject.</p></div></div>
-    <div class="review-note">Assignment inheritance: a subclass-specific teacher assignment overrides the whole-class assignment. If no subclass-specific assignment exists, the subclass inherits the whole-class assignment. Multiple teachers assigned at the effective scope remain available.</div>
+
+    <div class="wizard-step-heading">
+        <div class="wizard-step-icon">
+            <i class="fas fa-list-check"></i>
+        </div>
+        <div>
+            <h2>Subject & Activity Requirements</h2>
+            <p>Configure requirements for multiple classes at once.</p>
+        </div>
+    </div>
+
+    <div class="review-note">
+        Configure a group of classes together. Subclasses automatically
+        inherit their whole-class requirements unless they have a
+        specific override. Existing subclass overrides are preserved.
+    </div>
+
     <section class="panel">
-        <div class="panel-header"><div><h2>Requirements for the Selected Academic Year</h2><p>Configure curricular subjects and co-curricular activities separately.</p></div><button class="btn btn-light btn-small" type="button" id="reloadRequirementsBtn"><i class="fas fa-rotate"></i> Reload</button></div>
-        <div class="panel-body">
-            <div class="requirement-toolbar">
-                <div class="field"><label for="requirementClass">CLASS</label><select class="control" id="requirementClass"><option value="">Select class</option></select></div>
-                <div class="field"><label for="requirementScope">REQUIREMENT SCOPE</label><select class="control" id="requirementScope"><option value="whole">Whole class</option><option value="subclass">Specific subclass</option></select></div>
-                <div class="field" id="requirementSubclassWrap" hidden><label for="requirementSubclass">SUBCLASS</label><select class="control" id="requirementSubclass"><option value="">Select subclass</option></select></div>
-                <div class="field"><label for="requirementCategory">CATEGORY</label><select class="control" id="requirementCategory"><option value="curricular">Curricular</option><option value="co_curricular">Co-curricular</option></select></div>
+
+        <div class="panel-header">
+            <div>
+                <h2>1. Select Classes to Configure</h2>
+                <p>Select multiple classes that should share the same requirements.</p>
             </div>
-            <p class="scope-help">A whole-class requirement is one class-wide requirement. It is not automatically duplicated for every subclass. Add a subclass-specific requirement only when that subclass needs a different weekly requirement.</p>
-            <div id="requirementAssignmentNotice" class="info-strip">Select a class to view its available subjects and effective teacher assignments.</div>
-            <div id="requirementList" class="requirement-list"><div class="empty-state">Load the requirements to begin.</div></div>
-            <div style="display:flex;justify-content:flex-end;margin-top:16px">
-                <button class="btn btn-primary" type="button" id="saveRequirementsBtn"><i class="fas fa-floppy-disk"></i> Save Requirements</button>
+
+            <button class="btn btn-light btn-small"
+                    type="button"
+                    id="reloadRequirementsBtn">
+                <i class="fas fa-rotate"></i> Reload
+            </button>
+        </div>
+
+        <div class="panel-body">
+
+            <div id="bulkClassGroups" class="bulk-class-groups">
+                <div class="empty-state">Loading classes...</div>
+            </div>
+
+            <div class="settings-note" id="bulkClassCount">
+                No classes selected.
+            </div>
+
+            <div id="bulkClassWarning"
+                 class="info-strip"
+                 style="margin-top:12px">
+                Select classes from the same education level to configure
+                their curricular subjects together.
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel" style="margin-top:20px">
+
+        <div class="panel-header">
+            <div>
+                <h2>2. Configure Requirements</h2>
+                <p>Enter the weekly requirements once for all selected classes.</p>
+            </div>
+
+            <div class="field" style="min-width:180px">
+                <label for="bulkRequirementCategory">CATEGORY</label>
+                <select class="control" id="bulkRequirementCategory">
+                    <option value="curricular">Curricular</option>
+                    <option value="co_curricular">Co-curricular</option>
+                </select>
             </div>
         </div>
-    </section>
-</section>
 
+        <div class="panel-body">
+
+            <div class="info-strip" id="bulkRequirementInfo">
+                The settings entered here will be applied to every selected class.
+            </div>
+
+            <div id="bulkRequirementList" class="requirement-list">
+                <div class="empty-state">
+                    Select classes above to begin.
+                </div>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel" style="margin-top:20px">
+
+        <div class="panel-header">
+            <div>
+                <h2>3. Subclass Overrides</h2>
+                <p>
+                    Subclasses inherit whole-class requirements automatically.
+                    You only need to configure exceptions.
+                </p>
+            </div>
+        </div>
+
+        <div class="panel-body">
+
+            <div id="bulkSubclassSummary" class="empty-state">
+                Select classes to review their subclasses.
+            </div>
+
+            <div class="info-strip" style="margin-top:12px">
+                Existing subclass-specific requirements will be preserved
+                when you save bulk whole-class settings. You do not need
+                to enter the same requirements again for every subclass.
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel" style="margin-top:20px">
+
+        <div class="panel-header">
+            <div>
+                <h2>4. Assignment Review</h2>
+                <p>
+                    The system reads the existing teacher assignments.
+                    It does not change them.
+                </p>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            <div id="bulkAssignmentSummary">
+                <div class="empty-state">
+                    Select classes to review teacher assignments.
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+
+    <section class="panel" style="margin-top:20px">
+
+        <div class="panel-body">
+
+            <div class="review-note">
+                Saving applies the configured requirements to all selected
+                classes in one database transaction. Requirements for
+                unselected classes remain unchanged.
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:16px">
+                <button class="btn btn-primary"
+                        type="button"
+                        id="saveRequirementsBtn">
+                    <i class="fas fa-floppy-disk"></i>
+                    Save Requirements for Selected Classes
+                </button>
+            </div>
+
+            <div id="bulkSaveMessage"
+                 class="settings-note"
+                 style="margin-top:12px;text-align:right">
+            </div>
+
+        </div>
+
+    </section>
+
+</section>
 <!-- PAGE 8: REVIEW CONFIGURATION -->
 <section class="wizard-step" data-wizard-step="7">
     <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-clipboard-check"></i></div><div><h2>Review Configuration</h2><p>Check the weekly period preview and configuration before saving.</p></div></div>
@@ -658,190 +949,990 @@ $("saveConfigurationBtn").addEventListener("click",saveConfiguration);
 $("saveBtn").addEventListener("click",saveConfiguration);
 
 /* =====================================================
-   REQUIREMENTS API AND RENDERING
+   BULK REQUIREMENTS CONFIGURATION
 ===================================================== */
-function getField(obj,...keys){
-for(const key of keys)if(obj&&obj[key]!==undefined&&obj[key]!==null)return obj[key];
-return null;
-}
-function classIdOf(x){return Number(getField(x,"class_id","classId","id"));}
-function classNameOf(x){return getField(x,"class_name","className","name")||`Class ${classIdOf(x)}`;}
-function subclassIdOf(x){return Number(getField(x,"subclass_id","subclassId","id"));}
-function subclassNameOf(x){return getField(x,"subclass_name","subclassName","name")||"Subclass";}
-function teacherIdOf(x){return Number(getField(x,"teacher_id","teacherId"));}
-function teacherNameOf(x){return getField(x,"teacher_name","teacherName","full_name","fullName")||`Teacher ${teacherIdOf(x)}`;}
-function subjectIdOf(x){return Number(getField(x,"subject_id","subjectId","id"));}
-function subjectNameOf(x){return getField(x,"subject_name","subjectName","name")||"Subject";}
-function ccSubjectIdOf(x){return Number(getField(x,"co_curricular_subject_id","coCurricularSubjectId","id"));}
-function ccSubjectNameOf(x){return getField(x,"subject_name","subjectName","co_curricular_subject_name","coCurricularSubjectName","name")||"Co-curricular activity";}
 
-async function loadRequirements(){
-if(isLoadingRequirements||!selectedAcademicYearId)return;
-isLoadingRequirements=true;
-$("requirementList").innerHTML='<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Loading requirements and assignments...</div>';
-try{
-requirementData=await apiRequest("GET",null,null,`${REQUIREMENTS_API}?academic_year_id=${encodeURIComponent(selectedAcademicYearId)}`);
-const classes=requirementData.classes||[];
-$("requirementClass").innerHTML='<option value="">Select class</option>'+classes.map(c=>`<option value="${classIdOf(c)}">${escapeHTML(classNameOf(c))}</option>`).join("");
-renderGenerationClasses();
-renderRequirementList();
-}catch(e){
-$("requirementList").innerHTML=`<div class="status-message error">${escapeHTML(e.message)}</div>`;
-showToast("Unable to load requirements: "+e.message,"error");
-}finally{isLoadingRequirements=false;}
-}
-function subclassesForClass(id){
-return(requirementData?.subclasses||[]).filter(s=>Number(getField(s,"class_id","classId"))===Number(id));
-}
-function renderSubclassOptions(){
-const id=Number($("requirementClass").value);
-const subs=subclassesForClass(id);
-$("requirementSubclass").innerHTML='<option value="">Select subclass</option>'+subs.map(s=>`<option value="${subclassIdOf(s)}">${escapeHTML(subclassNameOf(s))}</option>`).join("");
-$("requirementSubclassWrap").hidden=$("requirementScope").value!=="subclass";
-}
-function getCurrentScope(){
-return{classId:Number($("requirementClass").value),subclassId:$("requirementScope").value==="subclass"?Number($("requirementSubclass").value):null};
-}
-function getRequirementsForCurrentScope(){
-if(!requirementData)return[];
-const scope=getCurrentScope(),category=$("requirementCategory").value;
-const saved=category==="curricular"?(requirementData.curricularRequirements||[]):(requirementData.coCurricularRequirements||[]);
-return saved.filter(r=>Number(getField(r,"class_id","classId"))===scope.classId&&
-(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId));
-}
-function getSubjectItems(category){
-return category==="curricular"?(requirementData?.subjects||[]):(requirementData?.coCurricularSubjects||[]);
-}
-function getEffectiveTeachers(category,classId,subclassId,subjectId){
-const key=category==="curricular"?"effectiveCurricularAssignments":"effectiveCoCurricularAssignments";
-return(requirementData?.[key]||[]).filter(a=>
-Number(getField(a,"class_id","classId"))===Number(classId)&&
-(getField(a,"subclass_id","subclassId")==null?subclassId===null:Number(getField(a,"subclass_id","subclassId"))===Number(subclassId))&&
-Number(getField(a,category==="curricular"?"subject_id":"co_curricular_subject_id",category==="curricular"?"subjectId":"coCurricularSubjectId"))===Number(subjectId)
-);
-}
-function renderRequirementList(){
-if(!requirementData){$("requirementList").innerHTML='<div class="empty-state">Load the requirements first.</div>';return;}
-const scope=getCurrentScope(),category=$("requirementCategory").value;
-if(!scope.classId){$("requirementList").innerHTML='<div class="empty-state">Select a class to display its subjects.</div>';return;}
-if($("requirementScope").value==="subclass"&&!scope.subclassId){$("requirementList").innerHTML='<div class="empty-state">Select a subclass.</div>';return;}
-const subjects=getSubjectItems(category);
-if(!subjects.length){$("requirementList").innerHTML='<div class="empty-state">No applicable subjects or co-curricular activities were returned for this school.</div>';return;}
-const saved=getRequirementsForCurrentScope();
-const key=category==="curricular"?"subject_id":"co_curricular_subject_id";
-$("requirementList").innerHTML=subjects.map(subject=>{
-const id=category==="curricular"?subjectIdOf(subject):ccSubjectIdOf(subject);
-const name=category==="curricular"?subjectNameOf(subject):ccSubjectNameOf(subject);
-const req=saved.find(r=>Number(getField(r,key,key==="subject_id"?"subjectId":"coCurricularSubjectId"))===id);
-const teachers=getEffectiveTeachers(category,scope.classId,scope.subclassId,id);
-const selectedTeacher=req?getField(req,"teacher_id","teacherId"):null;
-const teacherOptions=teachers.map(a=>({id:teacherIdOf(a),name:teacherNameOf(a)}));
-const uniqueTeachers=[...new Map(teacherOptions.map(t=>[t.id,t])).values()];
-const teacherSelect=category==="curricular"?`
-<div class="field"><label>ASSIGNED TEACHER</label><select class="control" data-req-field="teacherId" data-subject="${id}">
-<option value="">Use available assigned teachers</option>
-${uniqueTeachers.map(t=>`<option value="${t.id}" ${String(selectedTeacher)===String(t.id)?"selected":""}>${escapeHTML(t.name)}</option>`).join("")}
-</select><div class="teacher-list">${uniqueTeachers.length?uniqueTeachers.map(t=>escapeHTML(t.name)).join(", "):"No effective teacher assignment found."}</div></div>`:
-`<div class="field"><label>AVAILABLE TEACHERS</label><div class="teacher-list">${uniqueTeachers.length?uniqueTeachers.map(t=>escapeHTML(t.name)).join(", "):"No effective teacher assignment found."}</div></div>`;
-return`<article class="requirement-card" data-requirement-card data-category="${category}" data-subject="${id}">
-<h3>${escapeHTML(name)}</h3><div class="scope-label">${category==="curricular"?"Curricular subject":"Co-curricular activity"} · ${escapeHTML($("requirementScope").selectedOptions[0].textContent)}</div>
-<div class="requirement-fields">
-<div class="field"><label>PERIODS PER WEEK</label><input class="control" type="number" min="1" max="100" value="${req?Number(getField(req,"periods_per_week","periodsPerWeek"))||1:1}" data-req-field="periodsPerWeek"></div>
-<div class="field"><label>DOUBLE PERIODS PER WEEK</label><input class="control" type="number" min="0" max="50" value="${req?Number(getField(req,"double_periods_per_week","doublePeriodsPerWeek"))||0:0}" data-req-field="doublePeriodsPerWeek"></div>
-<div class="field"><label>PREFERRED DAY</label><select class="control" data-req-field="preferredDay"><option value="">No preference</option>${DAYS.map(d=>`<option value="${d.id}" ${String(getField(req||{},"preferred_day","preferredDay")||"")===String(d.id)?"selected":""}>${d.name}</option>`).join("")}</select></div>
-<div class="field"><label>PREFERRED PERIOD</label><input class="control" type="number" min="1" max="30" value="${getField(req||{},"preferred_period","preferredPeriod")||""}" placeholder="No preference" data-req-field="preferredPeriod"></div>
-${teacherSelect}
-</div>
-<div class="requirement-card-footer"><label class="day-toggle"><input type="checkbox" data-req-field="isActive" ${req?getField(req,"is_active","isActive")!==false?"checked":"":"checked"}> Include in timetable</label>
-<span class="teacher-list">${uniqueTeachers.length} effective teacher assignment(s)</span></div>
-</article>`;
-}).join("");
-}
-function collectRequirementRows(){
-const scope=getCurrentScope(),category=$("requirementCategory").value;
-const result=[];
-document.querySelectorAll("[data-requirement-card]").forEach(card=>{
-const get=name=>card.querySelector(`[data-req-field="${name}"]`);
-const subjectId=Number(card.dataset.subject);
-const periods=Number(get("periodsPerWeek").value);
-const doubles=Number(get("doublePeriodsPerWeek").value);
-if(!Number.isInteger(periods)||periods<1)throw new Error("Periods per week must be at least 1.");
-if(!Number.isInteger(doubles)||doubles<0||doubles>Math.floor(periods/2))throw new Error("Double periods must be zero or no more than half the weekly periods.");
-const preferredDay=get("preferredDay").value;
-const preferredPeriod=get("preferredPeriod").value;
-const row={
-classId:scope.classId,
-subclassId:scope.subclassId,
-periodsPerWeek:periods,
-doublePeriodsPerWeek:doubles,
-preferredDay:preferredDay?Number(preferredDay):null,
-preferredPeriod:preferredPeriod?Number(preferredPeriod):null,
-isActive:get("isActive").checked
+let bulkSelectedClassIds = new Set();
+let bulkTemplate = {
+    curricular: [],
+    co_curricular: []
 };
-if(category==="curricular"){
-row.subjectId=subjectId;
-const teacher=get("teacherId");
-row.teacherId=teacher?.value?Number(teacher.value):null;
-}else row.coCurricularSubjectId=subjectId;
-result.push(row);
-});
-return result;
-}
-async function saveRequirements(){
-if(!requirementData)return showToast("Load requirements first.","warning");
-const scope=getCurrentScope();
-if(!scope.classId)return showToast("Select a class first.","warning");
-if($("requirementScope").value==="subclass"&&!scope.subclassId)return showToast("Select a subclass.","warning");
-try{
-const rows=collectRequirementRows();
-const classIds=[...new Set(rows.map(r=>r.classId))];
-if(!classIds.length)return showToast("There are no requirements to save for this scope.","warning");
-const category=$("requirementCategory").value;
-const existing=requirementData;
-const currentScopeRows=rows;
-const otherCurricular=(existing.curricularRequirements||[]).filter(r=>
-!(Number(getField(r,"class_id","classId"))===scope.classId&&
-(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId)));
-const otherCo=(existing.coCurricularRequirements||[]).filter(r=>
-!(Number(getField(r,"class_id","classId"))===scope.classId&&
-(getField(r,"subclass_id","subclassId")==null?scope.subclassId===null:Number(getField(r,"subclass_id","subclassId"))===scope.subclassId)));
-const toCurricular=r=>({
-classId:Number(getField(r,"class_id","classId")),
-subclassId:getField(r,"subclass_id","subclassId"),
-subjectId:Number(getField(r,"subject_id","subjectId")),
-periodsPerWeek:Number(getField(r,"periods_per_week","periodsPerWeek")),
-doublePeriodsPerWeek:Number(getField(r,"double_periods_per_week","doublePeriodsPerWeek"))||0,
-preferredDay:getField(r,"preferred_day","preferredDay"),
-preferredPeriod:getField(r,"preferred_period","preferredPeriod"),
-teacherId:getField(r,"teacher_id","teacherId"),
-isActive:getField(r,"is_active","isActive")!==false
-});
-const toCo=r=>({
-classId:Number(getField(r,"class_id","classId")),
-subclassId:getField(r,"subclass_id","subclassId"),
-coCurricularSubjectId:Number(getField(r,"co_curricular_subject_id","coCurricularSubjectId")),
-periodsPerWeek:Number(getField(r,"periods_per_week","periodsPerWeek")),
-doublePeriodsPerWeek:Number(getField(r,"double_periods_per_week","doublePeriodsPerWeek"))||0,
-preferredDay:getField(r,"preferred_day","preferredDay"),
-preferredPeriod:getField(r,"preferred_period","preferredPeriod"),
-isActive:getField(r,"is_active","isActive")!==false
-});
-const curricular=otherCurricular.map(toCurricular);
-const co=otherCo.map(toCo);
-if(category==="curricular")curricular.push(...currentScopeRows);else co.push(...currentScopeRows);
-await apiRequest("PUT",{
-academicYearId:Number(selectedAcademicYearId),
-selectedClassIds:[scope.classId],
-curricularRequirements:curricular.filter(r=>r.classId===scope.classId),
-coCurricularRequirements:co.filter(r=>r.classId===scope.classId)
-},null,REQUIREMENTS_API);
-requirementsSaved=true;
-$("saveMessage").textContent="Subject and activity requirements saved.";
-showToast("Requirements saved successfully.");
-await loadRequirements();
-}catch(e){showToast(e.message,"error");}
+
+let bulkRequirementsDirty = false;
+
+
+function getField(obj, ...keys) {
+    for (const key of keys) {
+        if (obj && obj[key] !== undefined && obj[key] !== null) {
+            return obj[key];
+        }
+    }
+    return null;
 }
 
+function classIdOf(x) {
+    return Number(getField(x, "class_id", "classId", "id"));
+}
+
+function classNameOf(x) {
+    return getField(x, "class_name", "className", "name") ||
+        `Class ${classIdOf(x)}`;
+}
+
+function subclassIdOf(x) {
+    return Number(getField(x, "subclass_id", "subclassId", "id"));
+}
+
+function subclassNameOf(x) {
+    return getField(x, "subclass_name", "subclassName", "name") ||
+        "Subclass";
+}
+
+function teacherIdOf(x) {
+    return Number(getField(x, "teacher_id", "teacherId"));
+}
+
+function teacherNameOf(x) {
+    return getField(
+        x,
+        "teacher_name",
+        "teacherName",
+        "full_name",
+        "fullName"
+    ) || `Teacher ${teacherIdOf(x)}`;
+}
+
+function subjectIdOf(x) {
+    return Number(getField(x, "subject_id", "subjectId", "id"));
+}
+
+function subjectNameOf(x) {
+    return getField(x, "subject_name", "subjectName", "name") || "Subject";
+}
+
+function ccSubjectIdOf(x) {
+    return Number(getField(
+        x,
+        "co_curricular_subject_id",
+        "coCurricularSubjectId",
+        "id"
+    ));
+}
+
+function ccSubjectNameOf(x) {
+    return getField(
+        x,
+        "subject_name",
+        "subjectName",
+        "co_curricular_subject_name",
+        "coCurricularSubjectName",
+        "name"
+    ) || "Co-curricular activity";
+}
+
+
+function getClassEducationLevel(classItem) {
+    return getField(
+        classItem,
+        "educationLevel",
+        "education_level"
+    );
+}
+
+
+function getSavedRequirements(category) {
+    if (!requirementData) return [];
+
+    return category === "curricular"
+        ? requirementData.curricularRequirements || []
+        : requirementData.coCurricularRequirements || [];
+}
+
+
+function savedRequirementFor(classId, subclassId, subjectId, category) {
+    return getSavedRequirements(category).find(row => {
+        const rowClassId = Number(getField(row, "class_id", "classId"));
+        const rowSubclassId = getField(row, "subclass_id", "subclassId");
+
+        const rowSubjectId = category === "curricular"
+            ? Number(getField(row, "subject_id", "subjectId"))
+            : Number(getField(
+                row,
+                "co_curricular_subject_id",
+                "coCurricularSubjectId"
+            ));
+
+        return rowClassId === Number(classId) &&
+            (rowSubclassId == null
+                ? subclassId === null
+                : Number(rowSubclassId) === Number(subclassId)) &&
+            rowSubjectId === Number(subjectId);
+    });
+}
+
+
+function getClassesByIds() {
+    return (requirementData?.classes || []).filter(c =>
+        bulkSelectedClassIds.has(classIdOf(c))
+    );
+}
+
+
+function getSelectedEducationLevel() {
+    const selected = getClassesByIds();
+
+    if (!selected.length) return null;
+
+    return getClassEducationLevel(selected[0]);
+}
+
+
+function selectedClassesShareLevel() {
+    const selected = getClassesByIds();
+
+    if (!selected.length) return true;
+
+    const levels = new Set(selected.map(getClassEducationLevel));
+
+    return levels.size === 1;
+}
+
+
+/* =====================================================
+   LOAD REQUIREMENTS
+===================================================== */
+
+async function loadRequirements() {
+    if (isLoadingRequirements || !selectedAcademicYearId) return;
+
+    isLoadingRequirements = true;
+
+    $("bulkRequirementList").innerHTML = `
+        <div class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            Loading classes, subjects and assignments...
+        </div>
+    `;
+
+    try {
+        requirementData = await apiRequest(
+            "GET",
+            null,
+            null,
+            `${REQUIREMENTS_API}?academic_year_id=${encodeURIComponent(selectedAcademicYearId)}`
+        );
+
+        if (!Array.isArray(requirementData.classes)) {
+            throw new Error("The server did not return the school's classes.");
+        }
+
+        bulkSelectedClassIds.clear();
+
+        renderBulkClassGroups();
+        renderBulkRequirements();
+        renderBulkSubclassSummary();
+        renderBulkAssignmentSummary();
+        renderGenerationClasses();
+
+    } catch (error) {
+        $("bulkRequirementList").innerHTML = `
+            <div class="status-message error">
+                ${escapeHTML(error.message)}
+            </div>
+        `;
+
+        showToast(
+            "Unable to load requirements: " + error.message,
+            "error"
+        );
+
+    } finally {
+        isLoadingRequirements = false;
+    }
+}
+
+
+/* =====================================================
+   CLASS MULTI-SELECTION
+===================================================== */
+
+function renderBulkClassGroups() {
+    const classes = requirementData?.classes || [];
+
+    if (!classes.length) {
+        $("bulkClassGroups").innerHTML =
+            '<div class="empty-state">No classes are available.</div>';
+        return;
+    }
+
+    const groups = new Map();
+
+    classes.forEach(classItem => {
+        const level = getClassEducationLevel(classItem) || "Other";
+
+        if (!groups.has(level)) {
+            groups.set(level, []);
+        }
+
+        groups.get(level).push(classItem);
+    });
+
+    $("bulkClassGroups").innerHTML = [...groups.entries()]
+        .map(([level, items]) => `
+            <div class="bulk-class-group">
+
+                <h3>${escapeHTML(level)}</h3>
+
+                <div class="bulk-class-actions">
+                    <button type="button"
+                            class="btn btn-light btn-small"
+                            data-bulk-select-level="${escapeHTML(level)}">
+                        Select all
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-light btn-small"
+                            data-bulk-clear-level="${escapeHTML(level)}">
+                        Clear
+                    </button>
+                </div>
+
+                <div class="bulk-class-options">
+                    ${items.map(item => {
+                        const id = classIdOf(item);
+
+                        return `
+                            <label class="bulk-class-option">
+                                <input
+                                    type="checkbox"
+                                    data-bulk-class="${id}"
+                                    ${bulkSelectedClassIds.has(id) ? "checked" : ""}
+                                >
+                                <span>${escapeHTML(classNameOf(item))}</span>
+                            </label>
+                        `;
+                    }).join("")}
+                </div>
+
+            </div>
+        `).join("");
+
+    updateBulkClassCount();
+}
+
+
+function updateBulkClassCount() {
+    const selected = getClassesByIds();
+
+    $("bulkClassCount").textContent =
+        `${selected.length} class(es) selected.`;
+
+    const level = getSelectedEducationLevel();
+
+    if (selected.length && !selectedClassesShareLevel()) {
+        $("bulkClassWarning").textContent =
+            "You selected classes from different education levels. " +
+            "Please select classes from one level at a time for curricular configuration.";
+
+        $("bulkClassWarning").style.background = "#fff4df";
+        $("bulkClassWarning").style.color = "#805b16";
+
+    } else {
+        $("bulkClassWarning").textContent = selected.length
+            ? `Selected education level: ${level}. The same configuration will be applied to all selected classes.`
+            : "Select classes from the same education level to configure their curricular subjects together.";
+
+        $("bulkClassWarning").style.background = "";
+        $("bulkClassWarning").style.color = "";
+    }
+}
+
+
+$("bulkClassGroups").addEventListener("change", event => {
+    const input = event.target.closest("[data-bulk-class]");
+
+    if (!input) return;
+
+    const id = Number(input.dataset.bulkClass);
+
+    if (input.checked) {
+        const classItem = requirementData.classes.find(
+            c => classIdOf(c) === id
+        );
+
+        const level = getClassEducationLevel(classItem);
+
+        // Do not mix education levels in a single curricular bulk operation.
+        const selected = getClassesByIds();
+
+        if (
+            selected.length &&
+            !selected.every(c => getClassEducationLevel(c) === level)
+        ) {
+            input.checked = false;
+
+            showToast(
+                "Select classes from one education level at a time. Save one group before configuring another level.",
+                "warning"
+            );
+
+            return;
+        }
+
+        bulkSelectedClassIds.add(id);
+
+    } else {
+        bulkSelectedClassIds.delete(id);
+    }
+
+    updateBulkClassCount();
+    renderBulkRequirements();
+    renderBulkSubclassSummary();
+    renderBulkAssignmentSummary();
+});
+
+
+$("bulkClassGroups").addEventListener("click", event => {
+    const selectButton = event.target.closest("[data-bulk-select-level]");
+    const clearButton = event.target.closest("[data-bulk-clear-level]");
+
+    if (!selectButton && !clearButton) return;
+
+    const level = (selectButton || clearButton).dataset.bulkSelectLevel ||
+        clearButton.dataset.bulkClearLevel;
+
+    const matching = requirementData.classes.filter(
+        c => getClassEducationLevel(c) === level
+    );
+
+    if (selectButton) {
+        bulkSelectedClassIds = new Set(matching.map(classIdOf));
+    } else {
+        matching.forEach(c => bulkSelectedClassIds.delete(classIdOf(c)));
+    }
+
+    renderBulkClassGroups();
+    renderBulkRequirements();
+    renderBulkSubclassSummary();
+    renderBulkAssignmentSummary();
+});
+
+
+/* =====================================================
+   BUILD SHARED REQUIREMENT TEMPLATE
+===================================================== */
+
+function getApplicableSubjects(category) {
+    if (!requirementData) return [];
+
+    if (category === "co_curricular") {
+        return requirementData.coCurricularSubjects || [];
+    }
+
+    const level = getSelectedEducationLevel();
+
+    return (requirementData.subjects || requirementData.curricularSubjects || [])
+        .filter(subject => {
+            const subjectLevel = getField(
+                subject,
+                "education_level",
+                "educationLevel"
+            );
+
+            return !subjectLevel || subjectLevel === level;
+        });
+}
+
+
+function getTemplateForSubject(subject, category) {
+    const id = category === "curricular"
+        ? subjectIdOf(subject)
+        : ccSubjectIdOf(subject);
+
+    const selected = getClassesByIds();
+
+    // Use the first selected class's whole-class configuration as the
+    // starting template. The admin can then apply it to the selected group.
+    let saved = null;
+
+    if (selected.length) {
+        saved = savedRequirementFor(
+            classIdOf(selected[0]),
+            null,
+            id,
+            category
+        );
+    }
+
+    return {
+        subjectId: id,
+        subjectName: category === "curricular"
+            ? subjectNameOf(subject)
+            : ccSubjectNameOf(subject),
+        periodsPerWeek: saved
+            ? Number(getField(saved, "periods_per_week", "periodsPerWeek")) || 1
+            : 1,
+        doublePeriodsPerWeek: saved
+            ? Number(getField(saved, "double_periods_per_week", "doublePeriodsPerWeek")) || 0
+            : 0,
+        preferredDay: saved
+            ? getField(saved, "preferred_day", "preferredDay")
+            : null,
+        preferredPeriod: saved
+            ? getField(saved, "preferred_period", "preferredPeriod")
+            : null,
+        isActive: saved
+            ? getField(saved, "is_active", "isActive") !== false
+            : true
+    };
+}
+
+
+function initializeBulkTemplate(category) {
+    const subjects = getApplicableSubjects(category);
+
+    bulkTemplate[category] = subjects.map(subject =>
+        getTemplateForSubject(subject, category)
+    );
+}
+
+
+/* =====================================================
+   RENDER BULK REQUIREMENTS
+===================================================== */
+
+function renderBulkRequirements() {
+    const category = $("bulkRequirementCategory").value;
+    const selected = getClassesByIds();
+
+    if (!selected.length) {
+        $("bulkRequirementList").innerHTML = `
+            <div class="empty-state">
+                Select one or more classes above.
+            </div>
+        `;
+
+        $("bulkRequirementInfo").textContent =
+            "Choose classes to configure their weekly requirements.";
+
+        return;
+    }
+
+    if (!selectedClassesShareLevel()) {
+        $("bulkRequirementList").innerHTML = `
+            <div class="status-message error">
+                Select classes from one education level at a time.
+            </div>
+        `;
+        return;
+    }
+
+    initializeBulkTemplate(category);
+
+    const template = bulkTemplate[category];
+
+    if (!template.length) {
+        $("bulkRequirementList").innerHTML = `
+            <div class="empty-state">
+                No applicable subjects or activities were found.
+            </div>
+        `;
+        return;
+    }
+
+    $("bulkRequirementInfo").textContent =
+        `You are configuring ${selected.length} classes. ` +
+        "Every change below will be applied to all selected classes.";
+
+    $("bulkRequirementList").innerHTML = template.map((item, index) => `
+        <article class="bulk-requirement-card"
+                 data-bulk-requirement="${index}">
+
+            <h3>${escapeHTML(item.subjectName)}</h3>
+
+            <div class="requirement-fields">
+
+                <div class="field">
+                    <label>PERIODS PER WEEK</label>
+                    <input class="control"
+                           type="number"
+                           min="1"
+                           max="100"
+                           value="${item.periodsPerWeek}"
+                           data-bulk-field="periodsPerWeek">
+                </div>
+
+                <div class="field">
+                    <label>DOUBLE PERIODS PER WEEK</label>
+                    <input class="control"
+                           type="number"
+                           min="0"
+                           max="50"
+                           value="${item.doublePeriodsPerWeek}"
+                           data-bulk-field="doublePeriodsPerWeek">
+                </div>
+
+                <div class="field">
+                    <label>PREFERRED DAY</label>
+                    <select class="control"
+                            data-bulk-field="preferredDay">
+
+                        <option value="">No preference</option>
+
+                        ${DAYS.map(day => `
+                            <option value="${day.id}"
+                                ${String(item.preferredDay || "") === String(day.id) ? "selected" : ""}>
+                                ${day.name}
+                            </option>
+                        `).join("")}
+
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>PREFERRED PERIOD</label>
+                    <input class="control"
+                           type="number"
+                           min="1"
+                           max="30"
+                           placeholder="No preference"
+                           value="${item.preferredPeriod || ""}"
+                           data-bulk-field="preferredPeriod">
+                </div>
+
+            </div>
+
+            <div class="bulk-requirement-footer">
+
+                <label class="day-toggle">
+                    <input type="checkbox"
+                           data-bulk-field="isActive"
+                           ${item.isActive ? "checked" : ""}>
+                    Include in timetable
+                </label>
+
+                <span class="teacher-list">
+                    Teacher assignments are resolved automatically.
+                </span>
+
+            </div>
+
+        </article>
+    `).join("");
+}
+
+
+$("bulkRequirementList").addEventListener("input", updateBulkTemplateFromUI);
+$("bulkRequirementList").addEventListener("change", updateBulkTemplateFromUI);
+
+
+function updateBulkTemplateFromUI() {
+    const category = $("bulkRequirementCategory").value;
+
+    document.querySelectorAll("[data-bulk-requirement]").forEach(card => {
+        const index = Number(card.dataset.bulkRequirement);
+        const item = bulkTemplate[category][index];
+
+        if (!item) return;
+
+        const get = name => card.querySelector(
+            `[data-bulk-field="${name}"]`
+        );
+
+        item.periodsPerWeek = Number(get("periodsPerWeek").value);
+        item.doublePeriodsPerWeek = Number(get("doublePeriodsPerWeek").value);
+        item.preferredDay = get("preferredDay").value
+            ? Number(get("preferredDay").value)
+            : null;
+        item.preferredPeriod = get("preferredPeriod").value
+            ? Number(get("preferredPeriod").value)
+            : null;
+        item.isActive = get("isActive").checked;
+    });
+
+    bulkRequirementsDirty = true;
+    $("bulkSaveMessage").textContent = "You have unsaved requirement changes.";
+}
+
+
+/* =====================================================
+   SUBCLASS INHERITANCE SUMMARY
+===================================================== */
+
+function renderBulkSubclassSummary() {
+    const selected = getClassesByIds();
+
+    if (!selected.length) {
+        $("bulkSubclassSummary").innerHTML =
+            '<div class="empty-state">Select classes to review their subclasses.</div>';
+        return;
+    }
+
+    const html = [];
+
+    selected.forEach(classItem => {
+        const classId = classIdOf(classItem);
+        const subclasses = (requirementData.subclasses || [])
+            .filter(s => Number(getField(s, "class_id", "classId")) === classId);
+
+        html.push(`
+            <div style="margin-bottom:16px">
+                <h3>${escapeHTML(classNameOf(classItem))}</h3>
+        `);
+
+        if (!subclasses.length) {
+            html.push(`
+                <div class="settings-note">
+                    No active subclasses. The whole-class requirements apply to this class.
+                </div>
+            `);
+        } else {
+            subclasses.forEach(subclass => {
+                const subclassId = subclassIdOf(subclass);
+
+                const hasCurricularOverride =
+                    (requirementData.curricularRequirements || []).some(r =>
+                        Number(getField(r, "class_id", "classId")) === classId &&
+                        Number(getField(r, "subclass_id", "subclassId")) === subclassId
+                    );
+
+                const hasCoOverride =
+                    (requirementData.coCurricularRequirements || []).some(r =>
+                        Number(getField(r, "class_id", "classId")) === classId &&
+                        Number(getField(r, "subclass_id", "subclassId")) === subclassId
+                    );
+
+                const hasOverride = hasCurricularOverride || hasCoOverride;
+
+                html.push(`
+                    <div class="bulk-subclass-row">
+                        <span class="bulk-subclass-name">
+                            ${escapeHTML(subclassNameOf(subclass))}
+                        </span>
+
+                        <span class="bulk-status ${hasOverride ? "override" : ""}">
+                            ${hasOverride
+                                ? "Has specific requirements"
+                                : "Inherits whole-class requirements"}
+                        </span>
+                    </div>
+                `);
+            });
+        }
+
+        html.push("</div>");
+    });
+
+    $("bulkSubclassSummary").innerHTML = html.join("");
+}
+
+
+/* =====================================================
+   TEACHER ASSIGNMENT SUMMARY
+===================================================== */
+
+function renderBulkAssignmentSummary() {
+    const selected = getClassesByIds();
+
+    if (!selected.length) {
+        $("bulkAssignmentSummary").innerHTML =
+            '<div class="empty-state">Select classes to review assignments.</div>';
+        return;
+    }
+
+    const conflicts = (requirementData.assignmentConflicts || []).filter(
+        conflict => selected.some(c =>
+            classIdOf(c) === Number(conflict.classId)
+        )
+    );
+
+    if (conflicts.length) {
+        $("bulkAssignmentSummary").innerHTML = `
+            <div class="bulk-assignment-conflict">
+                <strong>${conflicts.length} assignment conflict(s) found.</strong>
+                <p>
+                    These assignments must be reviewed before timetable generation.
+                    The system will not silently choose between multiple teachers.
+                </p>
+
+                ${conflicts.map(c => `
+                    <div style="margin-top:10px">
+                        <strong>
+                            ${escapeHTML(c.className || "Class")}
+                            ${c.subclassName ? " · " + escapeHTML(c.subclassName) : ""}
+                        </strong>
+                        — ${escapeHTML(c.subjectName || "Subject")}
+                        <br>
+                        ${escapeHTML(c.teacherNames?.join(", ") || c.message || "Multiple teachers assigned")}
+                    </div>
+                `).join("")}
+            </div>
+        `;
+        return;
+    }
+
+    $("bulkAssignmentSummary").innerHTML = `
+        <div class="bulk-assignment-ok">
+            No multiple-teacher assignment conflicts were returned
+            for the selected classes.
+            <br>
+            Teacher assignments will be resolved separately for each
+            class and subclass when the timetable is checked.
+        </div>
+    `;
+}
+
+
+/* =====================================================
+   COLLECT BULK REQUIREMENTS
+===================================================== */
+
+function validateBulkTemplate() {
+    const categories = ["curricular", "co_curricular"];
+
+    for (const category of categories) {
+        for (const item of bulkTemplate[category]) {
+            if (
+                !Number.isInteger(item.periodsPerWeek) ||
+                item.periodsPerWeek < 1 ||
+                item.periodsPerWeek > 100
+            ) {
+                throw new Error(
+                    `${item.subjectName}: periods per week must be between 1 and 100.`
+                );
+            }
+
+            if (
+                !Number.isInteger(item.doublePeriodsPerWeek) ||
+                item.doublePeriodsPerWeek < 0 ||
+                item.doublePeriodsPerWeek > Math.floor(item.periodsPerWeek / 2)
+            ) {
+                throw new Error(
+                    `${item.subjectName}: double periods cannot exceed half the weekly periods.`
+                );
+            }
+
+            if (
+                item.preferredDay !== null &&
+                (item.preferredDay < 1 || item.preferredDay > 7)
+            ) {
+                throw new Error(`${item.subjectName}: invalid preferred day.`);
+            }
+
+            if (
+                item.preferredPeriod !== null &&
+                (!Number.isInteger(item.preferredPeriod) ||
+                 item.preferredPeriod < 1)
+            ) {
+                throw new Error(`${item.subjectName}: invalid preferred period.`);
+            }
+        }
+    }
+}
+
+
+function toCurricularPayload(row) {
+    return {
+        classId: Number(getField(row, "class_id", "classId")),
+        subclassId: getField(row, "subclass_id", "subclassId"),
+        subjectId: Number(getField(row, "subject_id", "subjectId")),
+        periodsPerWeek: Number(getField(row, "periods_per_week", "periodsPerWeek")),
+        doublePeriodsPerWeek: Number(getField(row, "double_periods_per_week", "doublePeriodsPerWeek")) || 0,
+        preferredDay: getField(row, "preferred_day", "preferredDay"),
+        preferredPeriod: getField(row, "preferred_period", "preferredPeriod"),
+        teacherId: getField(row, "teacher_id", "teacherId"),
+        isActive: getField(row, "is_active", "isActive") !== false
+    };
+}
+
+
+function toCoCurricularPayload(row) {
+    return {
+        classId: Number(getField(row, "class_id", "classId")),
+        subclassId: getField(row, "subclass_id", "subclassId"),
+        coCurricularSubjectId: Number(getField(
+            row,
+            "co_curricular_subject_id",
+            "coCurricularSubjectId"
+        )),
+        periodsPerWeek: Number(getField(row, "periods_per_week", "periodsPerWeek")),
+        doublePeriodsPerWeek: Number(getField(row, "double_periods_per_week", "doublePeriodsPerWeek")) || 0,
+        preferredDay: getField(row, "preferred_day", "preferredDay"),
+        preferredPeriod: getField(row, "preferred_period", "preferredPeriod"),
+        isActive: getField(row, "is_active", "isActive") !== false
+    };
+}
+
+
+/* =====================================================
+   SAVE ALL SELECTED CLASSES IN ONE REQUEST
+===================================================== */
+
+async function saveRequirements() {
+    if (!requirementData) {
+        showToast("Load requirements first.", "warning");
+        return;
+    }
+
+    const selected = getClassesByIds();
+
+    if (!selected.length) {
+        showToast("Select at least one class.", "warning");
+        return;
+    }
+
+    if (!selectedClassesShareLevel()) {
+        showToast(
+            "Select classes from one education level at a time.",
+            "warning"
+        );
+        return;
+    }
+
+    try {
+        updateBulkTemplateFromUI();
+        validateBulkTemplate();
+
+        const selectedIds = selected.map(classIdOf);
+
+        /*
+         * Start with existing subclass-specific exceptions.
+         * They are retained when whole-class requirements are updated.
+         */
+        const curricular = (requirementData.curricularRequirements || [])
+            .filter(row => {
+                const classId = Number(getField(row, "class_id", "classId"));
+                const subclassId = getField(row, "subclass_id", "subclassId");
+
+                return selectedIds.includes(classId) && subclassId !== null;
+            })
+            .map(toCurricularPayload);
+
+        const coCurricular = (requirementData.coCurricularRequirements || [])
+            .filter(row => {
+                const classId = Number(getField(row, "class_id", "classId"));
+                const subclassId = getField(row, "subclass_id", "subclassId");
+
+                return selectedIds.includes(classId) && subclassId !== null;
+            })
+            .map(toCoCurricularPayload);
+
+
+        /*
+         * Expand the shared curricular template into one whole-class
+         * requirement per selected class.
+         *
+         * This is one bulk operation, not a separate save for each class.
+         */
+        selected.forEach(classItem => {
+            const classId = classIdOf(classItem);
+
+            bulkTemplate.curricular.forEach(item => {
+                curricular.push({
+                    classId,
+                    subclassId: null,
+                    subjectId: item.subjectId,
+                    periodsPerWeek: item.periodsPerWeek,
+                    doublePeriodsPerWeek: item.doublePeriodsPerWeek,
+                    preferredDay: item.preferredDay,
+                    preferredPeriod: item.preferredPeriod,
+                    teacherId: null,
+                    isActive: item.isActive
+                });
+            });
+
+            bulkTemplate.co_curricular.forEach(item => {
+                coCurricular.push({
+                    classId,
+                    subclassId: null,
+                    coCurricularSubjectId: item.subjectId,
+                    periodsPerWeek: item.periodsPerWeek,
+                    doublePeriodsPerWeek: item.doublePeriodsPerWeek,
+                    preferredDay: item.preferredDay,
+                    preferredPeriod: item.preferredPeriod,
+                    isActive: item.isActive
+                });
+            });
+        });
+
+
+        const payload = {
+            academicYearId: Number(selectedAcademicYearId),
+            selectedClassIds: selectedIds,
+            curricularRequirements: curricular,
+            coCurricularRequirements: coCurricular
+        };
+
+        const button = $("saveRequirementsBtn");
+        button.disabled = true;
+        button.innerHTML =
+            '<i class="fas fa-spinner fa-spin"></i> Saving all selected classes...';
+
+        try {
+            const result = await apiRequest(
+                "PUT",
+                payload,
+                null,
+                REQUIREMENTS_API
+            );
+
+            requirementsSaved = true;
+            bulkRequirementsDirty = false;
+
+            $("bulkSaveMessage").textContent =
+                `Saved successfully. ${selected.length} classes configured.`;
+
+            showToast(
+                result.message ||
+                `Requirements saved for ${selected.length} classes.`
+            );
+
+            /*
+             * Reload from the database so the screen displays
+             * the actual saved values and retained exceptions.
+             */
+            await loadRequirements();
+
+            // Restore the selected group after reload.
+            bulkSelectedClassIds = new Set(selectedIds);
+
+            renderBulkClassGroups();
+            renderBulkRequirements();
+            renderBulkSubclassSummary();
+            renderBulkAssignmentSummary();
+
+        } finally {
+            button.disabled = false;
+            button.innerHTML =
+                '<i class="fas fa-floppy-disk"></i> Save Requirements for Selected Classes';
+        }
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+
+/* =====================================================
+   CATEGORY CHANGE AND EVENT HANDLERS
+===================================================== */
+
+$("bulkRequirementCategory").addEventListener("change", () => {
+    renderBulkRequirements();
+});
+
+$("reloadRequirementsBtn").addEventListener("click", async () => {
+    if (bulkRequirementsDirty) {
+        if (!confirm("Reloading will discard unsaved requirement changes. Continue?")) {
+            return;
+        }
+    }
+
+    bulkRequirementsDirty = false;
+    await loadRequirements();
+});
+
+$("saveRequirementsBtn").addEventListener("click", saveRequirements);
 /* =====================================================
    CLASS SELECTION
 ===================================================== */
@@ -869,15 +1960,6 @@ renderGenerationClasses();
 });
 $("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.clear();renderGenerationClasses();});
 
-/* =====================================================
-   REQUIREMENT UI EVENTS
-===================================================== */
-$("requirementClass").addEventListener("change",()=>{renderSubclassOptions();renderRequirementList();});
-$("requirementScope").addEventListener("change",()=>{renderSubclassOptions();renderRequirementList();});
-$("requirementSubclass").addEventListener("change",renderRequirementList);
-$("requirementCategory").addEventListener("change",renderRequirementList);
-$("reloadRequirementsBtn").addEventListener("click",loadRequirements);
-$("saveRequirementsBtn").addEventListener("click",saveRequirements);
 
 /* =====================================================
    ACADEMIC YEAR CHANGE
