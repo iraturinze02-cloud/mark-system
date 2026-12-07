@@ -108,12 +108,63 @@ button,input,select{font:inherit}
 .wizard-step-count{color:var(--muted);font-size:11px;font-weight:800}
 .wizard-progress-track{height:7px;background:#e8eef6;border-radius:20px;overflow:hidden}
 .wizard-progress-fill{height:100%;width:0;background:var(--primary);border-radius:20px;transition:width .2s}
-.wizard-step-links{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:15px}
-.wizard-step-link{border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--muted);padding:9px 5px;font-size:10px;font-weight:800;cursor:pointer;min-width:0}
-.wizard-step-link span{display:block;margin:0 auto 5px;width:22px;height:22px;line-height:22px;border-radius:50%;background:#edf2f7}
-.wizard-step-link.active{border-color:#8db0dc;color:var(--primary);background:#f4f8ff}
-.wizard-step-link.active span,.wizard-step-link.complete span{background:var(--primary);color:#fff}
-.wizard-step-link.complete{color:var(--primary)}
+.wizard-step-links {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 12px;
+}
+
+.wizard-step-link {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--muted);
+    padding: 7px 3px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.25;
+    cursor: pointer;
+    min-width: 0;
+    white-space: normal;
+}
+
+.wizard-step-link span {
+    display: block;
+    margin: 0 auto 3px;
+    width: 19px;
+    height: 19px;
+    line-height: 19px;
+    border-radius: 50%;
+    background: #edf2f7;
+}
+
+.wizard-step-link.active {
+    border-color: #8db0dc;
+    color: var(--primary);
+    background: #f4f8ff;
+}
+
+.wizard-step-link.active span,
+.wizard-step-link.complete span {
+    background: var(--primary);
+    color: #fff;
+}
+
+.wizard-step-link.complete {
+    color: var(--primary);
+}
+
+@media(max-width:760px) {
+    .wizard-step-links {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(95px, 1fr);
+        grid-template-columns: none;
+        overflow-x: auto;
+        padding-bottom: 7px;
+    }
+}
 .wizard-step{display:none}
 .wizard-step.active{display:block;animation:wizardFade .18s ease}
 @keyframes wizardFade{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
@@ -1130,13 +1181,54 @@ async function loadRequirements() {
             throw new Error("The server did not return the school's classes.");
         }
 
-        bulkSelectedClassIds.clear();
+        // Preserve valid class selections when requirements are reloaded.
+const availableClassIds = new Set(
+    requirementData.classes.map(classIdOf)
+);
 
-        renderBulkClassGroups();
-        renderBulkRequirements();
-        renderBulkSubclassSummary();
-        renderBulkAssignmentSummary();
-        renderGenerationClasses();
+bulkSelectedClassIds = new Set(
+    [...bulkSelectedClassIds].filter(id => availableClassIds.has(id))
+);
+
+// Restore a previously configured class when opening the wizard
+// for the first time and no class has yet been selected.
+if (bulkSelectedClassIds.size === 0) {
+    const savedClassIds = new Set([
+        ...(requirementData.curricularRequirements || []),
+        ...(requirementData.coCurricularRequirements || [])
+    ].map(row => Number(getField(row, "class_id", "classId"))));
+
+    const firstSavedClass = requirementData.classes.find(
+        c => savedClassIds.has(classIdOf(c))
+    );
+
+    if (firstSavedClass) {
+        bulkSelectedClassIds.add(classIdOf(firstSavedClass));
+    }
+}
+
+// Restore the saved state from the database.
+const curricularRows =
+    requirementData.curricularRequirements || [];
+
+const coCurricularRows =
+    requirementData.coCurricularRequirements || [];
+
+requirementsSaved =
+    curricularRows.length > 0 || coCurricularRows.length > 0;
+
+bulkRequirementsDirty = false;
+
+$("bulkSaveMessage").textContent = requirementsSaved
+    ? "Previously saved requirements loaded successfully."
+    : "No saved subject requirements found for this academic year.";
+renderBulkClassGroups();
+renderBulkRequirements();
+renderBulkSubclassSummary();
+renderBulkAssignmentSummary();
+renderGenerationClasses();
+
+updateCheckButtonState();
 
     } catch (error) {
         $("bulkRequirementList").innerHTML = `
@@ -1555,7 +1647,12 @@ function updateBulkTemplateFromUI() {
     });
 
     bulkRequirementsDirty = true;
-    $("bulkSaveMessage").textContent = "You have unsaved requirement changes.";
+requirementsSaved = false;
+
+$("bulkSaveMessage").textContent =
+    "You have unsaved requirement changes.";
+
+updateCheckButtonState();
 }
 
 
@@ -1989,16 +2086,37 @@ $("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.cl
 /* =====================================================
    ACADEMIC YEAR CHANGE
 ===================================================== */
-$("academicYear").addEventListener("change",async e=>{
-const next=e.target.value;
-if($("saveMessage").textContent.includes("unsaved")&&!confirm("You have unsaved changes. Discard them and load the selected academic year?")){
-e.target.value=String(selectedAcademicYearId);return;
-}
-selectedAcademicYearId=next;selectedGenerationClassIds.clear();
-updateYearInformation();requirementsSaved=false;
-await loadConfiguration(selectedAcademicYearId);
-requirementData=null;
-await loadRequirements();
+$("academicYear").addEventListener("change", async e => {
+    const next = e.target.value;
+
+    if (
+        $("saveMessage").textContent.includes("unsaved") &&
+        !confirm("You have unsaved changes. Discard them and load the selected academic year?")
+    ) {
+        e.target.value = String(selectedAcademicYearId);
+        return;
+    }
+
+    selectedAcademicYearId = next;
+
+    selectedGenerationClassIds.clear();
+    bulkSelectedClassIds.clear();
+
+    requirementData = null;
+    requirementsSaved = false;
+    bulkRequirementsDirty = false;
+
+    $("bulkSaveMessage").textContent = "";
+    $("checkSummary").hidden = true;
+    $("checkIssues").innerHTML = "";
+    $("checkStatus").className = "status-message warning";
+    $("checkStatus").textContent =
+        "Select classes and run a new feasibility check.";
+
+    updateYearInformation();
+
+    await loadConfiguration(selectedAcademicYearId);
+    await loadRequirements();
 });
 
 /* =====================================================
@@ -2031,7 +2149,7 @@ if(!Number.isInteger(w)||w<1||w>100)throw new Error("Maximum periods per week mu
 }
 if(step===6&&!requirementData)throw new Error("Load the subject and activity requirements before continuing.");
 if(step===7)validateBeforeSave();
-if(step===8&&!selectedGenerationClassIds.size)throw new Error("Select at least one class for timetable checking.");
+
 return true;
 }
 function showWizardStep(step){
@@ -2049,39 +2167,91 @@ $("nextStepBtn").hidden=currentWizardStep===WIZARD_STEPS.length-1;
 $("saveBtn").hidden=currentWizardStep!==7;
 window.scrollTo({top:0,behavior:"smooth"});
 }
-function goToNextWizardStep(){
-try{
-validateWizardStep(currentWizardStep);
-if(currentWizardStep===5&&!requirementData)loadRequirements();
-if(currentWizardStep===6&&!requirementsSaved){
-showToast("Save the requirements before proceeding to the class selection stage.","warning");return;
-}
-if(currentWizardStep===7&&!$("saveMessage").textContent.startsWith("Saved successfully")&&!$("saveMessage").textContent.startsWith("Saved configuration")){
-showToast("Save the timetable configuration before proceeding.","warning");return;
-}
-showWizardStep(currentWizardStep+1);
-if(currentWizardStep===9)updateCheckButtonState();
-}catch(e){showToast(e.message,"warning");}
-}
-$("nextStepBtn").addEventListener("click",goToNextWizardStep);
-$("prevStepBtn").addEventListener("click",()=>showWizardStep(currentWizardStep-1));
-$("wizardStepLinks").addEventListener("click",e=>{
-const b=e.target.closest("[data-go-step]");if(!b)return;
-const target=Number(b.dataset.goStep);
-if(target<=currentWizardStep){showWizardStep(target);return;}
-try{for(let i=currentWizardStep;i<target;i++)validateWizardStep(i);
-if(target>=7&&currentWizardStep<=6&&!requirementsSaved)throw new Error("Save requirements before proceeding.");
-if(target>=8&&!selectedGenerationClassIds.size)throw new Error("Select at least one class first.");
-showWizardStep(target);
-}catch(err){showToast(err.message,"warning");}
-});
+async function goToNextWizardStep() {
+    try {
+        validateWizardStep(currentWizardStep);
 
+        // Load requirements before leaving the timetable limits page
+        if (currentWizardStep === 5 && !requirementData) {
+            await loadRequirements();
+        }
+
+        // Configuration must be saved before proceeding beyond Review
+        if (
+            currentWizardStep === 7 &&
+            !$("saveMessage").textContent.startsWith("Saved successfully") &&
+            !$("saveMessage").textContent.startsWith("Saved configuration")
+        ) {
+            showToast(
+                "Save the timetable configuration before proceeding.",
+                "warning"
+            );
+            return;
+        }
+
+        showWizardStep(currentWizardStep + 1);
+
+        if (currentWizardStep === 9) {
+            updateCheckButtonState();
+        }
+
+    } catch (error) {
+        showToast(error.message, "warning");
+    }
+}
+/* =====================================================
+   WIZARD STEP NAVIGATION
+===================================================== */
+
+$("wizardStepLinks").addEventListener("click", async event => {
+    const button = event.target.closest("[data-go-step]");
+    if (!button) return;
+
+    const target = Number(button.dataset.goStep);
+
+    // Allow direct navigation to any wizard step.
+    showWizardStep(target);
+
+    // Load requirements when opening the requirements page.
+    if (target === 6 && !requirementData) {
+        await loadRequirements();
+    }
+
+    // Refresh feasibility button state when opening Check & Review.
+    if (target === 9) {
+        updateCheckButtonState();
+    }
+});
 /* =====================================================
    FEASIBILITY CHECK
 ===================================================== */
-$("runCheckBtn").addEventListener("click",async()=>{
-if(!selectedGenerationClassIds.size){showToast("Select at least one class.","warning");return;}
-if(!requirementsSaved){showToast("Save the subject and activity requirements first.","warning");return;}
+$("runCheckBtn").addEventListener("click", async () => {
+
+    if (!selectedGenerationClassIds.size) {
+        showToast("Select at least one class.", "warning");
+        return;
+    }
+
+    if (!requirementsSaved || bulkRequirementsDirty) {
+        showToast(
+            "Please save your changed requirements before checking timetables.",
+            "warning"
+        );
+        return;
+    }
+
+    if (
+        !$("saveMessage").textContent.startsWith("Saved successfully") &&
+        !$("saveMessage").textContent.startsWith("Saved configuration")
+    ) {
+        showToast(
+            "Save the timetable configuration before checking.",
+            "warning"
+        );
+        return;
+    }
+
+    
 const button=$("runCheckBtn");
 button.disabled=true;button.innerHTML='<i class="fas fa-spinner fa-spin"></i> Checking arrangements...';
 $("checkStatus").className="status-message warning";
