@@ -149,11 +149,12 @@ export async function onRequestGet(context) {
     /* ---------------------------------------------
        3.1 AUTHENTICATION
 
-       Only School Admins can access this API.
+       Only School Admins and DOS can access this legacy test report API.
     --------------------------------------------- */
 
     const auth = await authenticateRole(context, [
-        "school_admin"
+        "school_admin",
+        "dos"
     ]);
 
     if (auth.error) return auth.error;
