@@ -17,6 +17,9 @@ import {
 
 const LEVEL_ALIASES = {
     "primary": "Primary",
+    "pre-primary": "Pre-primary",
+    "pre primary": "Pre-primary",
+    "preprimary": "Pre-primary",
     "ordinary level": "Lower Secondary",
     "lower secondary": "Lower Secondary",
     "advanced level": "Upper Secondary",
