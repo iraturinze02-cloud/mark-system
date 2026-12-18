@@ -274,6 +274,7 @@ export async function onRequestGet(context) {
                     WHEN 1 THEN 'Primary'
                     WHEN 2 THEN 'Lower Secondary'
                     WHEN 3 THEN 'Upper Secondary'
+                    WHEN 4 THEN 'Pre-primary'
                     ELSE 'Unknown'
                 END AS class_level,
 
