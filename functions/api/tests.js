@@ -873,6 +873,18 @@ export async function onRequestPost(context) {
         data.test_name ?? data.testName ?? ""
     ).trim();
 
+    const assessmentType = data.assessment_type === "examination"
+        ? "examination"
+        : "test";
+
+    if (assessmentType === "examination" &&
+        !["sector_admin", "school_admin"].includes(auth.role)) {
+        return json({
+            success: false,
+            message: "Only School Administrators and Sector Administrators can create examinations."
+        }, 403);
+    }
+
     if (!testName || testName.length > 200) {
         return json({
             success: false,
@@ -916,9 +928,9 @@ export async function onRequestPost(context) {
 
     const subjectMarks = marksValidation.marks;
 
-    const closingAt = validClosingAt(
-        data.closing_at ?? data.closingAt
-    );
+    const closingAt = assessmentType === "examination"
+        ? null
+        : validClosingAt(data.closing_at ?? data.closingAt);
 
     if (closingAt === undefined) {
         return json({
@@ -1246,12 +1258,52 @@ export async function onRequestPost(context) {
         }
 
         /* ---------------------------------------------
-           CREATE TEST
+           CREATE EXAMINATION RECORDS
 
-           Teacher:
-           sector_id = NULL
-           school_id = assigned school
-           created_by = authenticated user
+           The examinations table stores one row for each
+           school + class + subject + academic period.
+           The identity sequence generates each ID.
+        --------------------------------------------- */
+
+        if (assessmentType === "examination") {
+            let createdCount = 0;
+            for (const selectedClass of validClasses.rows) {
+                const period = schoolAcademicPeriods.get(String(selectedClass.school_id));
+                if (!period) {
+                    throw new Error("The active academic period could not be found for one of the selected schools.");
+                }
+                for (const subject of subjectMarks) {
+                    await client.query(
+                        `
+                        INSERT INTO examinations (
+                            school_id, class_id, subject_id,
+                            academic_year_id, term_id, exam_name,
+                            exam_type, total_marks, exam_date
+                        )
+                        VALUES ($1, $2, $3, $4, $5, $6, 'examination', $7, NULL)
+                        `,
+                        [selectedClass.school_id, selectedClass.id,
+                         subject.subject_id, period.academic_year_id,
+                         period.term_id, testName, subject.total_marks]
+                    );
+                    createdCount++;
+                }
+            }
+
+            await client.query("COMMIT");
+            transactionStarted = false;
+            return json({
+                success: true,
+                message: "Examination created successfully.",
+                assessment_type: "examination",
+                created_count: createdCount
+            }, 201);
+        }
+
+        /* ---------------------------------------------
+           CREATE NORMAL TEST
+
+           Existing test creation workflow is preserved.
         --------------------------------------------- */
 
         const testResult = await client.query(
