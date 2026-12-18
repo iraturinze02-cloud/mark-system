@@ -12,7 +12,7 @@
     <link rel="icon" type="image/x-icon" href="../../images/favicon/favicon.ico">
     <link rel="icon" type="image/png" sizes="512x512" href="../../images/favicon/favicon.png">
 
-<title>Record Test Marks</title>
+<title>Record Marks</title>
 <link rel="stylesheet" href="../../style.css">
 
 <style>
@@ -333,6 +333,21 @@ td {
             </button>
         </div>
 
+        <!-- ASSESSMENT TYPE -->
+        <div class="selection-section" id="assessmentTypeSection">
+            <label class="selection-label">What are you recording marks for?</label>
+            <div class="selection-cards" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+                <button type="button" class="selection-card" id="normalTestTypeButton">
+                    <strong>Normal Test</strong>
+                    <small>Class tests and continuous assessments</small>
+                </button>
+                <button type="button" class="selection-card" id="examinationTypeButton">
+                    <strong>Examination</strong>
+                    <small>Term or end-of-term examinations</small>
+                </button>
+            </div>
+        </div>
+
         <!-- CLASS CARDS -->
         <div id="classSection" class="selection-section selection-hidden">
             <label class="selection-label">Choose Class</label>
@@ -419,6 +434,8 @@ const API_SAVE = "/api/record-marks/save";
 
 let assignments = [];
 let tests = [];
+let examinations = [];
+let assessmentType = null;
 let students = [];
 
 let selectedClassId = null;
@@ -541,6 +558,18 @@ async function loadOptions() {
 
         assignments = data.assignments || [];
         tests = data.tests || [];
+        examinations = data.examinations || [];
+        assessmentType = null;
+        selectedClassId = null;
+        selectedSubjectId = null;
+        selectedAssignment = null;
+        selectedTest = null;
+        classSection.classList.add("selection-hidden");
+        subjectSection.classList.add("selection-hidden");
+        resetTestUI();
+        clearStudents();
+        document.getElementById("normalTestTypeButton").classList.remove("selected");
+        document.getElementById("examinationTypeButton").classList.remove("selected");
 
         if (assignments.length === 0) {
             classSection.classList.add("selection-hidden");
@@ -599,6 +628,13 @@ function getClasses() {
 ===================================================== */
 
 function renderClasses() {
+    if (!assessmentType) {
+        classSection.classList.add("selection-hidden");
+        subjectSection.classList.add("selection-hidden");
+        resetTestUI();
+        clearStudents();
+        return;
+    }
     const classes = getClasses();
 
     classCards.innerHTML = "";
@@ -811,20 +847,24 @@ function updateSubjectCardSelection() {
    TESTS
 ===================================================== */
 
-function getMatchingTests() {
-    if (!selectedAssignment) return [];
-
-    return tests.filter(test =>
-        String(test.assignment_id) ===
-        String(selectedAssignment.assignment_id)
+function getMatchingAssessments() {
+    if (!selectedAssignment || !assessmentType) return [];
+    if (assessmentType === "examination") {
+        return examinations.filter(item =>
+            String(item.assignment_id) === String(selectedAssignment.assignment_id)
+        );
+    }
+    return tests.filter(item =>
+        String(item.assignment_id) === String(selectedAssignment.assignment_id)
     );
 }
 
-function getOpenTests() {
-    return getMatchingTests().filter(test =>
-        test.status === "open" &&
-        test.available_for_marks === true &&
-        (!test.closing_at || new Date(test.closing_at).getTime() > Date.now())
+function getAvailableAssessments() {
+    const items = getMatchingAssessments();
+    if (assessmentType === "examination") return items;
+    return items.filter(item =>
+        item.status === "open" && item.available_for_marks === true &&
+        (!item.closing_at || new Date(item.closing_at).getTime() > Date.now())
     );
 }
 
@@ -833,57 +873,35 @@ function resetTestUI() {
     testSelect.innerHTML = "";
 }
 
-/* =====================================================
-   RENDER TEST SELECTION
-===================================================== */
-
-
 function renderTests() {
     resetTestUI();
-
-    const openTests = getOpenTests();
-
-    if (openTests.length === 0) {
-        showTestMessage(
-            "There are no open Tests available for this class and subject.",
-            "warning"
-        );
-
+    const available = getAvailableAssessments();
+    const label = assessmentType === "examination" ? "Examinations" : "open Tests";
+    if (available.length === 0) {
+        showTestMessage(`There are no ${label} available for this class and subject.`, "warning");
         clearStudents();
         return;
     }
-
-    // Sort newest first using the test creation date.
-    const recentTests = [...openTests].sort((a, b) => {
-        const dateA = new Date(a.created_at || 0).getTime();
-        const dateB = new Date(b.created_at || 0).getTime();
-
-        return dateB - dateA;
-    });
-
-    // Automatically select the most recent open Test.
-    const latestTest = recentTests[0];
-
-    selectTest(latestTest.test_id);
-
-    // Show the dropdown only when multiple open tests exist.
-    if (recentTests.length > 1) {
+    const recent = [...available].sort((a, b) =>
+        new Date(b.created_at || b.exam_date || 0).getTime() -
+        new Date(a.created_at || a.exam_date || 0).getTime()
+    );
+    const latest = recent[0];
+    selectTest(assessmentType === "examination" ? latest.examination_id : latest.test_id);
+    if (recent.length > 1) {
         testSection.classList.remove("selection-hidden");
-
+        const selectLabel = testSection.querySelector("label");
+        if (selectLabel) selectLabel.textContent = assessmentType === "examination"
+            ? "Choose Examination" : "Choose Open Test";
         testSelect.innerHTML = "";
-
-        recentTests.forEach(test => {
+        recent.forEach(item => {
             const option = document.createElement("option");
-
-            option.value = String(test.test_id);
-
-            option.textContent =
-                `${test.test_name} — ${test.total_marks ?? "Marks not specified"} marks`;
-
+            option.value = String(assessmentType === "examination" ? item.examination_id : item.test_id);
+            const name = assessmentType === "examination" ? item.exam_name : item.test_name;
+            option.textContent = `${name} — ${item.total_marks} marks`;
             testSelect.appendChild(option);
         });
-
-        testSelect.value = String(latestTest.test_id);
+        testSelect.value = String(assessmentType === "examination" ? latest.examination_id : latest.test_id);
     }
 }
 
@@ -894,8 +912,8 @@ function renderTests() {
 function selectTest(testId) {
     pageSession++;
 
-    selectedTest = getOpenTests().find(
-        item => String(item.test_id) === String(testId)
+    selectedTest = getAvailableAssessments().find(item =>
+        String(assessmentType === "examination" ? item.examination_id : item.test_id) === String(testId)
     ) || null;
 
     maximumMark = null;
@@ -903,7 +921,7 @@ function selectTest(testId) {
     clearStudents();
 
     if (!selectedTest) {
-        showTestMessage("Select an open Test to continue.");
+        showTestMessage(assessmentType === "examination" ? "Select an Examination to continue." : "Select an open Test to continue.");
         return;
     }
     testInformation.textContent = "";
@@ -928,7 +946,10 @@ async function loadStudents() {
 
     try {
         const params = new URLSearchParams({
-            test_id: String(selectedTest.test_id),
+            assessment_type: assessmentType,
+            [assessmentType === "examination" ? "examination_id" : "test_id"]: String(
+                assessmentType === "examination" ? selectedTest.examination_id : selectedTest.test_id
+            ),
             assignment_id: String(selectedAssignment.assignment_id),
             academic_year_id: String(academicPeriod.academic_year_id),
             term_id: String(academicPeriod.term_id)
@@ -948,19 +969,18 @@ async function loadStudents() {
 
         if (requestSession !== pageSession) return;
 
-        if (!data.test || data.test.status !== "open") {
-            throw new Error("This Test is no longer open.");
+        if (!data.assessment || (assessmentType === "test" && data.assessment.status !== "open")) {
+            throw new Error("This assessment is no longer available for recording marks.");
         }
 
         students = data.students || [];
-
-        maximumMark = Number(data.test.total_marks);
+        maximumMark = Number(data.assessment.total_marks);
 
         if (!Number.isFinite(maximumMark) || maximumMark <= 0) {
             maximumMark = null;
 
             studentsPlaceholder.textContent =
-                "The maximum mark for this Test subject has not been configured.";
+                "The maximum mark for this assessment has not been configured.";
 
             showTestMessage(
                 "The maximum mark has not been configured.",
@@ -972,7 +992,7 @@ async function loadStudents() {
 
         selectedTest = {
             ...selectedTest,
-            ...data.test
+            ...data.assessment
         };
 
         if (students.length === 0) {
@@ -1180,7 +1200,7 @@ function clearStudents() {
 
     studentsPlaceholder.style.display = "block";
     studentsPlaceholder.textContent =
-        "Select a class, subject and open Test to continue.";
+        "Choose an assessment type, class and subject to continue.";
 
     studentsTableContainer.classList.add("selection-hidden");
 
@@ -1301,7 +1321,9 @@ async function saveIndividualMark(input) {
     }
 
     const session = pageSession;
-    const testId = selectedTest.test_id;
+    const testId = assessmentType === "examination"
+        ? selectedTest.examination_id
+        : selectedTest.test_id;
     const assignmentId = selectedAssignment.assignment_id;
 
     input.dataset.saving = "true";
@@ -1333,7 +1355,8 @@ async function saveIndividualMark(input) {
                     "Accept": "application/json"
                 },
                 body: JSON.stringify({
-                    test_id: String(testId),
+                    assessment_type: assessmentType,
+                    [assessmentType === "examination" ? "examination_id" : "test_id"]: String(testId),
                     assignment_id: String(assignmentId),
                     academic_year_id: String(academicPeriod.academic_year_id),
                     term_id: String(academicPeriod.term_id),
@@ -1437,6 +1460,30 @@ subclassSelect.addEventListener("change", () => {
 /* =====================================================
    TEST DROPDOWN EVENT
 ===================================================== */
+
+function chooseAssessmentType(type) {
+    assessmentType = type;
+    selectedClassId = null;
+    selectedSubjectId = null;
+    selectedAssignment = null;
+    selectedTest = null;
+    maximumMark = null;
+    pageSession++;
+    document.getElementById("normalTestTypeButton").classList.toggle("selected", type === "test");
+    document.getElementById("examinationTypeButton").classList.toggle("selected", type === "examination");
+    document.getElementById("teacherClass").textContent = "Not selected";
+    document.getElementById("teacherSubject").textContent = "Not selected";
+    subjectSection.classList.add("selection-hidden");
+    resetTestUI();
+    clearStudents();
+    renderClasses();
+    showTestMessage(type === "examination"
+        ? "Choose a class and subject to record examination marks."
+        : "Choose a class and subject to record normal test marks.");
+}
+
+document.getElementById("normalTestTypeButton").addEventListener("click", () => chooseAssessmentType("test"));
+document.getElementById("examinationTypeButton").addEventListener("click", () => chooseAssessmentType("examination"));
 
 testSelect.addEventListener("change", () => {
     if (testSelect.value) {
