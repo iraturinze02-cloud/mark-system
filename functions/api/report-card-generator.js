@@ -196,7 +196,7 @@ export async function onRequestGet(context) {
                 INNER JOIN test_subjects ts ON ts.test_id = t.id AND ts.subject_id = $5
                 WHERE tsc.school_id = $1 AND tsc.academic_year_id = $2
                   AND tsc.term_id = $3 AND tc.class_id = $4
-                ORDER BY t.id
+                ORDER BY id
             `, [schoolId, academicYearId, termId, classId, subjectId]);
 
             const examsResult = await db.query(`
