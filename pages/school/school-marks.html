@@ -1049,57 +1049,23 @@ const REPORT_CARDS_PAGE_URL = "report-cards.html";
 function updateReportCardsButton(test) {
 
     const button = document.getElementById("generateReportCardsBtn");
-
     if (!button) return;
 
-    const isSchoolAdmin = currentUserRole === "school_admin";
-
-    const isClosed =
-        String(test?.status || "").trim().toLowerCase() === "closed";
-
-    button.style.display = isSchoolAdmin ? "inline-block" : "none";
-
-    button.disabled = !isClosed;
-    button.textContent = isClosed
-        ? "GENERATE REPORT CARDS"
-        : "WAIT FOR TEST CLOSURE";
-
-    button.title = isClosed
-        ? "Generate report cards for this closed test"
-        : "Report cards can only be generated after the test is closed";
-
-    button.style.opacity = isClosed ? "1" : "0.6";
-    button.style.cursor = isClosed ? "pointer" : "not-allowed";
+    const allowedRole = ["school_admin", "dos"].includes(currentUserRole);
+    button.style.display = allowedRole ? "inline-block" : "none";
+    button.disabled = false;
+    button.textContent = "REPORT CARDS";
+    button.title = "Check all subject tests and examinations, then generate term report cards";
+    button.style.opacity = "1";
+    button.style.cursor = "pointer";
 }
 
 function openReportCards() {
-
-    if (!selectedTestId) {
-        alert("Please select a test first.");
+    if (!["school_admin", "dos"].includes(currentUserRole)) {
+        alert("Only the School Admin or DOS can access report cards.");
         return;
     }
-
-    const test = allTests.find(
-        item => String(item.id) === String(selectedTestId)
-    );
-
-    if (!test) {
-        alert("The selected test could not be found.");
-        return;
-    }
-
-    if (currentUserRole !== "school_admin") {
-        alert("Only the School Admin can generate report cards.");
-        return;
-    }
-
-    if (String(test.status || "").trim().toLowerCase() !== "closed") {
-        alert("This test is still open. Please wait until it is closed before generating report cards.");
-        return;
-    }
-
-    window.location.href =
-        `${REPORT_CARDS_PAGE_URL}?test_id=${encodeURIComponent(selectedTestId)}`;
+    window.location.href = REPORT_CARDS_PAGE_URL;
 }
 
 
