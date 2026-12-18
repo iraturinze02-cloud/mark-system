@@ -33,14 +33,19 @@ export async function onRequestPost(context) {
         }, 400);
     }
 
-    const testId = Number(body.test_id || body.assessment_id);
+    const assessmentType = body.assessment_type === "examination" ? "examination" : "test";
+    const assessmentId = Number(
+        assessmentType === "examination"
+            ? (body.examination_id || body.assessment_id)
+            : (body.test_id || body.assessment_id)
+    );
     const assignmentId = Number(body.assignment_id);
     const academicYearId = Number(body.academic_year_id);
     const termId = Number(body.term_id);
     const submittedMarks = body.marks;
 
     if (
-        !Number.isSafeInteger(testId) || testId <= 0 ||
+        !Number.isSafeInteger(assessmentId) || assessmentId <= 0 ||
         !Number.isSafeInteger(assignmentId) || assignmentId <= 0 ||
         !Number.isSafeInteger(academicYearId) || academicYearId <= 0 ||
         !Number.isSafeInteger(termId) || termId <= 0 ||
@@ -50,7 +55,7 @@ export async function onRequestPost(context) {
     ) {
         return json({
             success: false,
-            message: "Please provide a valid Test, assignment, academic period and marks."
+            message: "Please provide a valid assessment, assignment, academic period and marks."
         }, 400);
     }
 
@@ -211,121 +216,81 @@ export async function onRequestPost(context) {
         const assignment = assignmentResult.rows[0];
 
         /* ---------------------------------------------
-           3. LOCK AND VERIFY TEST
-              SCHOOL + PERIOD + CLASS + SUBJECT
+           3. LOCK AND VERIFY ASSESSMENT
         --------------------------------------------- */
 
-        const testResult = await client.query(
-            `
-            SELECT
-                t.id,
-                t.test_name,
-                t.status,
-                t.closing_at,
-                ts.total_marks
-
-            FROM tests t
-
-            INNER JOIN test_schools test_school
-                ON test_school.test_id = t.id
-               AND test_school.school_id = $2
-               AND test_school.academic_year_id = $5
-               AND test_school.term_id = $6
-
-            INNER JOIN test_classes tc
-                ON tc.test_id = t.id
-               AND tc.school_id = test_school.school_id
-               AND tc.class_id = $3
-
-            INNER JOIN test_subjects ts
-                ON ts.test_id = t.id
-               AND ts.subject_id = $4
-
-            WHERE t.id = $1
-
-            FOR UPDATE OF t
-            `,
-            [
-                testId,
-                assignment.school_id,
-                assignment.class_id,
-                assignment.subject_id,
-                academicYearId,
-                termId
-            ]
-        );
-
-        if (testResult.rowCount === 0) {
-            await client.query("ROLLBACK");
-            transactionStarted = false;
-
-            return json({
-                success: false,
-                message: "This Test does not match the selected school, academic period, class and subject."
-            }, 403);
-        }
-
-        const test = testResult.rows[0];
-
-        /* ---------------------------------------------
-           4. VERIFY MAXIMUM MARK
-        --------------------------------------------- */
-
-        if (
-            test.total_marks === null ||
-            test.total_marks === undefined ||
-            !Number.isFinite(Number(test.total_marks)) ||
-            Number(test.total_marks) <= 0
-        ) {
-            await client.query("ROLLBACK");
-            transactionStarted = false;
-
-            return json({
-                success: false,
-                message: "The maximum mark for this Test subject has not been configured."
-            }, 400);
-        }
-
-        const maximumMark = Number(test.total_marks);
-
-        /* ---------------------------------------------
-           5. VERIFY TEST STATUS
-        --------------------------------------------- */
-
-        if (test.status !== "open") {
-            await client.query("ROLLBACK");
-            transactionStarted = false;
-
-            return json({
-                success: false,
-                message: "This Test is not open. Marks cannot be recorded."
-            }, 403);
-        }
-
-        if (
-            test.closing_at &&
-            new Date(test.closing_at).getTime() <= Date.now()
-        ) {
-            await client.query(
+        let assessmentResult;
+        if (assessmentType === "examination") {
+            assessmentResult = await client.query(
                 `
-                UPDATE tests
-                SET
-                    status = 'closed',
-                    closed_at = NOW(),
-                    updated_at = NOW()
+                SELECT id, exam_name AS assessment_name, exam_type,
+                       total_marks, subject_id
+                FROM examinations
                 WHERE id = $1
-                  AND status = 'open'
+                  AND school_id = $2
+                  AND class_id = $3
+                  AND subject_id = $4
+                  AND academic_year_id = $5
+                  AND term_id = $6
+                FOR UPDATE
                 `,
-                [testId]
+                [assessmentId, assignment.school_id, assignment.class_id,
+                 assignment.subject_id, academicYearId, termId]
             );
+        } else {
+            assessmentResult = await client.query(
+                `
+                SELECT t.id, t.test_name AS assessment_name, t.status,
+                       t.closing_at, ts.total_marks
+                FROM tests t
+                INNER JOIN test_schools test_school
+                    ON test_school.test_id = t.id
+                   AND test_school.school_id = $2
+                   AND test_school.academic_year_id = $5
+                   AND test_school.term_id = $6
+                INNER JOIN test_classes tc
+                    ON tc.test_id = t.id
+                   AND tc.school_id = test_school.school_id
+                   AND tc.class_id = $3
+                INNER JOIN test_subjects ts
+                    ON ts.test_id = t.id AND ts.subject_id = $4
+                WHERE t.id = $1
+                FOR UPDATE OF t
+                `,
+                [assessmentId, assignment.school_id, assignment.class_id,
+                 assignment.subject_id, academicYearId, termId]
+            );
+        }
 
-            await client.query("COMMIT");
+        if (assessmentResult.rowCount === 0) {
+            await client.query("ROLLBACK");
             transactionStarted = false;
+            return json({ success: false, message: "This assessment does not match the selected school, academic period, class and subject." }, 403);
+        }
 
-            return json({
-                success: false,
-                message: "This Test has reached its closing time and is now closed."
-            }, 403);
+        const assessment = assessmentResult.rows[0];
+        if (!Number.isFinite(Number(assessment.total_marks)) || Number(assessment.total_marks) <= 0) {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return json({ success: false, message: "The maximum mark for this assessment has not been configured." }, 400);
+        }
+        const maximumMark = Number(assessment.total_marks);
+
+        if (assessmentType === "test") {
+            if (assessment.status !== "open") {
+                await client.query("ROLLBACK");
+                transactionStarted = false;
+                return json({ success: false, message: "This Test is not open. Marks cannot be recorded." }, 403);
+            }
+            if (assessment.closing_at && new Date(assessment.closing_at).getTime() <= Date.now()) {
+                await client.query(
+                    `UPDATE tests SET status='closed', closed_at=NOW(), updated_at=NOW() WHERE id=$1 AND status='open'`,
+                    [assessmentId]
+                );
+                await client.query("COMMIT");
+                transactionStarted = false;
+                return json({ success: false, message: "This Test has reached its closing time and is now closed." }, 403);
+            }
         }
 
         /* ---------------------------------------------
@@ -400,58 +365,48 @@ if (enrolledStudentIds.size !== studentIds.length) {
 }
 
         /* ---------------------------------------------
-           8. SAVE OR UPDATE TEST MARKS
-              DO NOT OVERWRITE REMARKS
+           8. SAVE OR UPDATE MARKS FOR THE SELECTED TYPE
         --------------------------------------------- */
 
         let savedCount = 0;
-
         for (const item of marks) {
-            await client.query(
-                `
-                INSERT INTO marks (
-                    examination_id,
-                    test_id,
-                    student_id,
-                    class_id,
-                    subject_id,
-                    score,
-                    recorded_by,
-                    created_at,
-                    updated_at
-                )
-                VALUES (
-                    NULL,
-                    $1,
-                    $2,
-                    $3,
-                    $4,
-                    $5,
-                    $6,
-                    NOW(),
-                    NOW()
-                )
-                ON CONFLICT (
-                    test_id,
-                    student_id,
-                    subject_id
-                )
-                WHERE test_id IS NOT NULL
-                DO UPDATE SET
-                    score = EXCLUDED.score,
-                    recorded_by = EXCLUDED.recorded_by,
-                    updated_at = NOW()
-                `,
-                [
-                    testId,
-                    item.studentId,
-                    assignment.class_id,
-                    assignment.subject_id,
-                    item.score,
-                    auth.userId
-                ]
-            );
-
+            if (assessmentType === "examination") {
+                await client.query(
+                    `
+                    INSERT INTO marks (
+                        examination_id, test_id, student_id, class_id,
+                        subject_id, score, recorded_by, created_at, updated_at
+                    )
+                    VALUES ($1, NULL, $2, $3, $4, $5, $6, NOW(), NOW())
+                    ON CONFLICT (examination_id, student_id)
+                    DO UPDATE SET
+                        score = EXCLUDED.score,
+                        subject_id = EXCLUDED.subject_id,
+                        recorded_by = EXCLUDED.recorded_by,
+                        updated_at = NOW()
+                    `,
+                    [assessmentId, item.studentId, assignment.class_id,
+                     assignment.subject_id, item.score, auth.userId]
+                );
+            } else {
+                await client.query(
+                    `
+                    INSERT INTO marks (
+                        examination_id, test_id, student_id, class_id,
+                        subject_id, score, recorded_by, created_at, updated_at
+                    )
+                    VALUES (NULL, $1, $2, $3, $4, $5, $6, NOW(), NOW())
+                    ON CONFLICT (test_id, student_id, subject_id)
+                    WHERE test_id IS NOT NULL
+                    DO UPDATE SET
+                        score = EXCLUDED.score,
+                        recorded_by = EXCLUDED.recorded_by,
+                        updated_at = NOW()
+                    `,
+                    [assessmentId, item.studentId, assignment.class_id,
+                     assignment.subject_id, item.score, auth.userId]
+                );
+            }
             savedCount++;
         }
 
@@ -460,9 +415,14 @@ if (enrolledStudentIds.size !== studentIds.length) {
 
         return json({
             success: true,
-            message: "Test marks saved successfully.",
+            message: assessmentType === "examination"
+                ? "Examination marks saved successfully."
+                : "Test marks saved successfully.",
             saved_count: savedCount,
-            test_id: testId,
+            assessment_type: assessmentType,
+            assessment_id: assessmentId,
+            test_id: assessmentType === "test" ? assessmentId : null,
+            examination_id: assessmentType === "examination" ? assessmentId : null,
             academic_year_id: academicYearId,
             term_id: termId,
             maximum_mark: maximumMark
@@ -477,7 +437,7 @@ if (enrolledStudentIds.size !== studentIds.length) {
 
         return json({
             success: false,
-            message: "Unable to save Test marks."
+            message: "Unable to save assessment marks."
         }, 500);
 
     } finally {

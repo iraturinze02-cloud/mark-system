@@ -35,8 +35,11 @@ export async function onRequestGet(context) {
 
     const url = new URL(context.request.url);
 
-    const testId = Number(
-        url.searchParams.get("test_id") ||
+    const assessmentType = url.searchParams.get("assessment_type") === "examination"
+        ? "examination"
+        : "test";
+    const assessmentId = Number(
+        url.searchParams.get(assessmentType === "examination" ? "examination_id" : "test_id") ||
         url.searchParams.get("assessment_id")
     );
 
@@ -53,14 +56,14 @@ export async function onRequestGet(context) {
     );
 
     if (
-        !Number.isSafeInteger(testId) || testId <= 0 ||
+        !Number.isSafeInteger(assessmentId) || assessmentId <= 0 ||
         !Number.isSafeInteger(assignmentId) || assignmentId <= 0 ||
         !Number.isSafeInteger(academicYearId) || academicYearId <= 0 ||
         !Number.isSafeInteger(termId) || termId <= 0
     ) {
         return json({
             success: false,
-            message: "A valid Test, assignment and academic period are required."
+            message: "A valid assessment, assignment and academic period are required."
         }, 400);
     }
 
@@ -178,136 +181,102 @@ export async function onRequestGet(context) {
         const assignment = assignmentResult.rows[0];
 
         /* ---------------------------------------------
-           3. VERIFY TEST, SCHOOL, PERIOD, CLASS
-              AND SUBJECT
+           3. VERIFY SELECTED ASSESSMENT
         --------------------------------------------- */
 
-        const testResult = await client.query(
-            `
-            SELECT
-                t.id AS test_id,
-                t.test_name,
-                t.status,
-                t.closing_at,
+        let assessment;
+        let assessmentQuery;
 
-                t.created_by,
-                creator.full_name AS creator_name,
-
-                t.initiated_by,
-                opener.full_name AS initiated_by_name,
-                t.initiated_at,
-
-                t.closed_by,
-                closer.full_name AS closed_by_name,
-                t.closed_at,
-
-                ts.subject_id,
-                ts.total_marks
-
-            FROM tests t
-
-            INNER JOIN test_schools test_school
-                ON test_school.test_id = t.id
-               AND test_school.school_id = $2
-               AND test_school.academic_year_id = $5
-               AND test_school.term_id = $6
-
-            INNER JOIN test_classes tc
-                ON tc.test_id = t.id
-               AND tc.school_id = test_school.school_id
-               AND tc.class_id = $3
-
-            INNER JOIN test_subjects ts
-                ON ts.test_id = t.id
-               AND ts.subject_id = $4
-
-            LEFT JOIN users creator
-                ON creator.id = t.created_by
-
-            LEFT JOIN users opener
-                ON opener.id = t.initiated_by
-
-            LEFT JOIN users closer
-                ON closer.id = t.closed_by
-
-            WHERE t.id = $1
-
-            LIMIT 1
-            `,
-            [
-                testId,
-                assignment.school_id,
-                assignment.class_id,
-                assignment.subject_id,
-                academicYearId,
-                termId
-            ]
-        );
-
-        if (testResult.rowCount === 0) {
-            return json({
-                success: false,
-                message: "This Test does not belong to the selected school, academic period, class and subject."
-            }, 403);
-        }
-
-        const test = testResult.rows[0];
-
-        /* ---------------------------------------------
-           4. VERIFY MAXIMUM MARK
-        --------------------------------------------- */
-
-        if (
-            test.total_marks === null ||
-            test.total_marks === undefined ||
-            !Number.isFinite(Number(test.total_marks)) ||
-            Number(test.total_marks) <= 0
-        ) {
-            return json({
-                success: false,
-                message: "The maximum mark for this Test subject has not been configured. Please contact the Test administrator."
-            }, 400);
-        }
-
-        /* ---------------------------------------------
-           5. AUTOMATIC CLOSING TIME CHECK
-        --------------------------------------------- */
-
-        if (
-            test.status === "open" &&
-            test.closing_at &&
-            new Date(test.closing_at).getTime() <= Date.now()
-        ) {
-            await client.query(
+        if (assessmentType === "examination") {
+            assessmentQuery = await client.query(
                 `
-                UPDATE tests
-                SET
-                    status = 'closed',
-                    closed_at = NOW(),
-                    updated_at = NOW()
-                WHERE id = $1
-                  AND status = 'open'
-                  AND closing_at <= NOW()
+                SELECT
+                    e.id AS examination_id,
+                    e.exam_name AS assessment_name,
+                    e.exam_type,
+                    e.total_marks,
+                    e.exam_date,
+                    e.created_at,
+                    e.subject_id
+                FROM examinations e
+                WHERE e.id = $1
+                  AND e.school_id = $2
+                  AND e.class_id = $3
+                  AND e.subject_id = $4
+                  AND e.academic_year_id = $5
+                  AND e.term_id = $6
+                LIMIT 1
                 `,
-                [testId]
+                [assessmentId, assignment.school_id, assignment.class_id,
+                 assignment.subject_id, academicYearId, termId]
             );
+        } else {
+            assessmentQuery = await client.query(
+                `
+                SELECT
+                    t.id AS test_id,
+                    t.test_name AS assessment_name,
+                    t.status,
+                    t.closing_at,
+                    t.created_by,
+                    creator.full_name AS creator_name,
+                    t.initiated_by,
+                    opener.full_name AS initiated_by_name,
+                    t.initiated_at,
+                    t.closed_by,
+                    closer.full_name AS closed_by_name,
+                    t.closed_at,
+                    ts.subject_id,
+                    ts.total_marks
+                FROM tests t
+                INNER JOIN test_schools test_school
+                    ON test_school.test_id = t.id
+                   AND test_school.school_id = $2
+                   AND test_school.academic_year_id = $5
+                   AND test_school.term_id = $6
+                INNER JOIN test_classes tc
+                    ON tc.test_id = t.id
+                   AND tc.school_id = test_school.school_id
+                   AND tc.class_id = $3
+                INNER JOIN test_subjects ts
+                    ON ts.test_id = t.id AND ts.subject_id = $4
+                LEFT JOIN users creator ON creator.id = t.created_by
+                LEFT JOIN users opener ON opener.id = t.initiated_by
+                LEFT JOIN users closer ON closer.id = t.closed_by
+                WHERE t.id = $1
+                LIMIT 1
+                `,
+                [assessmentId, assignment.school_id, assignment.class_id,
+                 assignment.subject_id, academicYearId, termId]
+            );
+        }
 
+        if (assessmentQuery.rowCount === 0) {
             return json({
                 success: false,
-                message: "This Test has reached its closing time and is now closed."
+                message: `This ${assessmentType === "examination" ? "Examination" : "Test"} does not belong to the selected school, academic period, class and subject.`
             }, 403);
         }
 
-        /* ---------------------------------------------
-           6. VERIFY TEST IS OPEN
-        --------------------------------------------- */
+        assessment = assessmentQuery.rows[0];
 
-        if (test.status !== "open") {
-            return json({
-                success: false,
-                message: "Marks cannot be recorded because this Test is not open.",
-                test
-            }, 403);
+        if (assessmentType === "test") {
+            if (assessment.status === "open" && assessment.closing_at &&
+                new Date(assessment.closing_at).getTime() <= Date.now()) {
+                await client.query(
+                    `UPDATE tests SET status='closed', closed_at=NOW(), updated_at=NOW()
+                     WHERE id=$1 AND status='open' AND closing_at <= NOW()`,
+                    [assessmentId]
+                );
+                return json({ success: false, message: "This Test has reached its closing time and is now closed." }, 403);
+            }
+            if (assessment.status !== "open") {
+                return json({ success: false, message: "Marks cannot be recorded because this Test is not open." }, 403);
+            }
+        }
+
+        if (!Number.isFinite(Number(assessment.total_marks)) || Number(assessment.total_marks) <= 0) {
+            return json({ success: false, message: "The maximum mark for this assessment has not been configured." }, 400);
         }
 
         /* ---------------------------------------------
@@ -324,6 +293,10 @@ export async function onRequestGet(context) {
            The LEFT JOIN keeps students who have not
            yet been allocated to a subclass.
         --------------------------------------------- */
+
+        const markJoin = assessmentType === "examination"
+            ? "m.examination_id = $1 AND m.student_id = s.id AND m.class_id = se.class_id"
+            : "m.test_id = $1 AND m.student_id = s.id AND m.class_id = se.class_id AND m.subject_id = $4";
 
         const studentsResult = await client.query(
             `
@@ -360,10 +333,7 @@ export async function onRequestGet(context) {
                AND scs.class_id = se.class_id
 
             LEFT JOIN marks m
-                ON m.test_id = $1
-               AND m.student_id = s.id
-               AND m.class_id = se.class_id
-               AND m.subject_id = $4
+                ON ${markJoin}
 
             WHERE se.school_id = $2
               AND se.class_id = $3
@@ -377,7 +347,7 @@ export async function onRequestGet(context) {
                 se.id DESC
             `,
             [
-                testId,
+                assessmentId,
                 assignment.school_id,
                 assignment.class_id,
                 assignment.subject_id,
@@ -395,10 +365,17 @@ export async function onRequestGet(context) {
 
             academic_period: period,
 
-            test: {
-                ...test,
-                total_marks: Number(test.total_marks)
+            assessment_type: assessmentType,
+            assessment: {
+                ...assessment,
+                total_marks: Number(assessment.total_marks)
             },
+            test: assessmentType === "test" ? {
+                ...assessment,
+                test_id: assessment.test_id,
+                test_name: assessment.assessment_name,
+                total_marks: Number(assessment.total_marks)
+            } : null,
 
             assignment,
 
@@ -433,7 +410,7 @@ export async function onRequestGet(context) {
 
         return json({
             success: false,
-            message: "Unable to load students for this Test."
+            message: "Unable to load students for this assessment."
         }, 500);
 
     } finally {

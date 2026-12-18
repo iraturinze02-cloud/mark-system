@@ -312,7 +312,50 @@ export async function onRequestGet(context) {
         );
 
         /* ---------------------------------------------
-           5. RETURN OPTIONS
+           5. LOAD EXAMINATIONS FOR THIS TEACHER
+              Examinations are stored separately from tests.
+        --------------------------------------------- */
+
+        const examinationsResult = await client.query(
+            `
+            SELECT DISTINCT
+                ta.id AS assignment_id,
+                e.id AS examination_id,
+                e.exam_name,
+                e.exam_type,
+                e.exam_date,
+                e.created_at,
+                e.total_marks,
+                e.school_id,
+                sch.school_name,
+                e.class_id,
+                c.class_name,
+                e.subject_id,
+                sub.subject_name,
+                e.academic_year_id,
+                e.term_id
+            FROM teachers tr
+            INNER JOIN teacher_assignments ta
+                ON ta.teacher_id = tr.id
+               AND ta.school_id = tr.school_id
+            INNER JOIN examinations e
+                ON e.school_id = ta.school_id
+               AND e.class_id = ta.class_id
+               AND e.subject_id = ta.subject_id
+            INNER JOIN schools sch ON sch.id = e.school_id
+            INNER JOIN classes c ON c.id = e.class_id
+            INNER JOIN subjects sub ON sub.id = e.subject_id
+            WHERE tr.user_id = $1
+              AND tr.school_id = $2
+              AND e.academic_year_id = $3
+              AND e.term_id = $4
+            ORDER BY e.created_at DESC, c.class_name, sub.subject_name
+            `,
+            [auth.userId, auth.schoolId, academicYearId, termId]
+        );
+
+        /* ---------------------------------------------
+           6. RETURN OPTIONS
         --------------------------------------------- */
 
         return json({
@@ -326,7 +369,8 @@ export async function onRequestGet(context) {
             academic_period: selectedPeriod,
 
             assignments: assignmentsResult.rows,
-            tests: testsResult.rows
+            tests: testsResult.rows,
+            examinations: examinationsResult.rows
         });
 
     } catch (error) {
