@@ -901,8 +901,18 @@ td strong {
 
         <div class="modal-body">
 
+            <div class="form-group" id="assessmentTypeGroup">
+                <label for="assessmentType">Assessment type *</label>
+                <select id="assessmentType" onchange="updateAssessmentTypeFields()"
+                    style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+                    <option value="test">Normal Test</option>
+                    <option value="examination">Examination</option>
+                </select>
+                <div class="hint">Choose whether this assessment is a normal classroom test or an examination.</div>
+            </div>
+
             <div class="form-group">
-                <label for="testName">Test name *</label>
+                <label for="testName" id="assessmentNameLabel">Test name *</label>
 
                 <input
                     type="text"
@@ -962,7 +972,7 @@ td strong {
             </div>
 
 
-            <div class="form-group">
+            <div class="form-group" id="closingAtGroup">
 
                 <label for="closingAt">
                     Closing date and time (optional)
@@ -1378,10 +1388,22 @@ function openAddModal() {
 
     document.getElementById("testName").value = "";
     document.getElementById("closingAt").value = "";
+    document.getElementById("assessmentType").value = "test";
+    document.getElementById("assessmentType").disabled = false;
+    updateAssessmentTypeFields();
 
     renderSelectionCards();
 
     document.getElementById("testModal").classList.add("show");
+}
+
+function updateAssessmentTypeFields() {
+    const type = document.getElementById("assessmentType")?.value || "test";
+    const isExam = type === "examination";
+    const closingGroup = document.getElementById("closingAtGroup");
+    const nameLabel = document.getElementById("assessmentNameLabel");
+    if (closingGroup) closingGroup.style.display = isExam ? "none" : "block";
+    if (nameLabel) nameLabel.textContent = isExam ? "Examination name *" : "Test name *";
 }
 
 function closeModal() {
@@ -1805,6 +1827,7 @@ async function saveTest() {
         .getElementById("testName")
         .value.trim();
 
+    const assessmentType = document.getElementById("assessmentType").value;
     const closingValue = document
         .getElementById("closingAt")
         .value;
@@ -1849,7 +1872,7 @@ async function saveTest() {
 
     let closingAt = null;
 
-    if (closingValue) {
+    if (assessmentType !== "examination" && closingValue) {
         const date = new Date(closingValue);
 
         if (
@@ -1871,6 +1894,7 @@ async function saveTest() {
     ----------------------------------------- */
 
     const payload = {
+        assessment_type: document.getElementById("assessmentType").value,
         test_name: testName,
 
         school_ids: role === "sector_admin"
@@ -1917,7 +1941,9 @@ async function saveTest() {
         showMessage(
             wasEditing
                 ? "Test updated successfully."
-                : "Test created successfully."
+                : (assessmentType === "examination"
+                    ? "Examination created successfully."
+                    : "Test created successfully.")
         );
 
         await loadTests();
@@ -1998,6 +2024,10 @@ function editTest(id) {
 
     document.getElementById("modalTitle").textContent =
         "Edit Test";
+
+    document.getElementById("assessmentType").value = "test";
+    document.getElementById("assessmentType").disabled = true;
+    updateAssessmentTypeFields();
 
     document.getElementById("testName").value =
         test.test_name || "";
