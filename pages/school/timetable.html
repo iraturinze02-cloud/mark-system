@@ -2088,17 +2088,18 @@ async function loadGeneratedDrafts(yearId=selectedAcademicYearId){
     host.innerHTML='<div class="empty-state"><i class="fas fa-spinner fa-spin"></i> Loading saved timetable drafts...</div>';
     try{
         const data=await apiRequest("GET",null,yearId,DRAFTS_API);
-        renderGeneratedDrafts(data.versions||[]);
+        renderGeneratedDrafts(data.versions||[],data.timetableStructure||[]);
     }catch(error){
         host.innerHTML=`<div class="status-message error">${escapeHTML(error.message||"Unable to load saved timetable drafts.")}</div>`;
     }
 }
 
-function renderGeneratedDrafts(versions){
+function renderGeneratedDrafts(versions,timetableStructure=[]){
     const host=$("draftTimetablesList");
     if(!host)return;
     if(!versions.length){host.innerHTML='<div class="empty-state">No generated timetable drafts were found for this academic year. Generate a draft to see it here.</div>';return;}
     const esc=value=>escapeHTML(value??"");
+    const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
     host.innerHTML=versions.map((version,index)=>{
         const rows=Array.isArray(version.entries)?version.entries:[];
         const grouped=new Map();
@@ -2107,65 +2108,81 @@ function renderGeneratedDrafts(versions){
             if(!grouped.has(key))grouped.set(key,[]);
             grouped.get(key).push(row);
         });
-        // Assign a distinct, repeatable pastel colour to each teacher in this draft.
         const teacherIds=[...new Set(rows.filter(r=>r.teacherId!=null).map(r=>String(r.teacherId)))].sort((a,b)=>Number(a)-Number(b));
         const teacherColors=new Map(teacherIds.map((id,i)=>[id,`hsl(${Math.round((i*137.508)%360)} 72% 84%)`]));
         const teacherNames=new Map();
         rows.forEach(row=>{if(row.teacherId!=null&&row.teacherName)teacherNames.set(String(row.teacherId),row.teacherName);});
-        const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
         const classTables=[...grouped.values()].map(classRows=>{
-            const classLabel=classRows[0].className+(classRows[0].subclassName?` — ${classRows[0].subclassName}`:"");
-            const days=[...new Set(classRows.map(r=>r.dayName).filter(Boolean))].sort((a,b)=>dayOrder.indexOf(a)-dayOrder.indexOf(b));
-            // Re-number each day's saved slots by clock time. The database's
-            // period_number restarts inside each time range, so it must not be
-            // used to order the final timetable.
-            const slotsByDay=new Map();
-            days.forEach(day=>slotsByDay.set(day,[]));
-            classRows.forEach(row=>{
-                if(!slotsByDay.has(row.dayName))slotsByDay.set(row.dayName,[]);
-                slotsByDay.get(row.dayName).push(row);
+            const first=classRows[0];
+            const classLabel=first.className+(first.subclassName?` — ${first.subclassName}`:"");
+            // Use the saved school configuration, not the class's generated entries,
+            // as the source of days and periods. Thus empty cells remain visible.
+            const applicableDays=timetableStructure.slice().sort((a,b)=>a.dayOfWeek-b.dayOfWeek);
+            const days=applicableDays.length?applicableDays.map(d=>d.dayName):[...new Set(classRows.map(r=>r.dayName).filter(Boolean))].sort((a,b)=>dayOrder.indexOf(a)-dayOrder.indexOf(b));
+            const dayData=new Map();
+            applicableDays.forEach(day=>{
+                const items=[];
+                (day.slots||[]).forEach(slot=>items.push({...slot,kind:"slot"}));
+                (day.activities||[]).filter(activity=>
+                    activity.appliesToAll===true ||
+                    (Number(activity.classId)===Number(first.classId) &&
+                     (activity.subclassId==null || Number(activity.subclassId)===Number(first.subclassId)))
+                ).forEach(activity=>items.push({...activity,kind:"activity"}));
+                items.sort((a,b)=>(timeToMinutes(a.startTime)??0)-(timeToMinutes(b.startTime)??0)||
+                    (timeToMinutes(a.endTime)??0)-(timeToMinutes(b.endTime)??0));
+                dayData.set(day.dayName,items);
             });
-            const orderedByDay=new Map();
-            let maxPeriods=0;
-            slotsByDay.forEach((dayRows,day)=>{
-                dayRows.sort((a,b)=>{
-                    const startDiff=(timeToMinutes(a.startTime)??0)-(timeToMinutes(b.startTime)??0);
-                    return startDiff||((timeToMinutes(a.endTime)??0)-(timeToMinutes(b.endTime)??0));
+            // Fallback for older API responses that do not yet include structure.
+            if(!applicableDays.length){
+                days.forEach(day=>{
+                    const seen=new Set();
+                    const items=[];
+                    classRows.filter(r=>r.dayName===day).sort((a,b)=>(timeToMinutes(a.startTime)??0)-(timeToMinutes(b.startTime)??0)).forEach(r=>{
+                        const key=`${r.startTime}|${r.endTime}`;
+                        if(!seen.has(key)){seen.add(key);items.push({kind:"slot",startTime:r.startTime,endTime:r.endTime,periodNumber:items.length+1});}
+                    });
+                    dayData.set(day,items);
                 });
-                // Collapse duplicate records for the same clock slot while
-                // retaining one entry per day/period cell.
-                const unique=[];
-                const seen=new Set();
-                dayRows.forEach(row=>{
-                    const key=`${row.startTime||""}|${row.endTime||""}`;
-                    if(seen.has(key))return;
-                    seen.add(key);unique.push(row);
-                });
-                orderedByDay.set(day,unique);
-                maxPeriods=Math.max(maxPeriods,unique.length);
+            }
+            const rowKeys=new Set();
+            dayData.forEach(items=>items.forEach(item=>rowKeys.add(`${item.kind}|${item.startTime||""}|${item.endTime||""}|${item.kind==="activity"?(item.title||item.activityType||""):""}`)));
+            const orderedKeys=[...rowKeys].sort((a,b)=>{
+                const aa=a.split("|"),bb=b.split("|");
+                return (timeToMinutes(aa[1])??0)-(timeToMinutes(bb[1])??0) ||
+                    (timeToMinutes(aa[2])??0)-(timeToMinutes(bb[2])??0) || aa[0].localeCompare(bb[0]);
             });
-            const orderedPeriods=Array.from({length:maxPeriods},(_,index)=>{
-                const entries={};
-                const times=[];
-                orderedByDay.forEach((dayRows,day)=>{
-                    const row=dayRows[index];
-                    if(row){entries[day]=row;const label=`${row.startTime||""}${row.endTime?` – ${row.endTime}`:""}`;if(label.trim()&&!times.includes(label))times.push(label);}
+            const rowDefs=orderedKeys.map(key=>{
+                const perDay={};
+                dayData.forEach((items,day)=>{
+                    const item=items.find(candidate=>`${candidate.kind}|${candidate.startTime||""}|${candidate.endTime||""}|${candidate.kind==="activity"?(candidate.title||candidate.activityType||""):""}`===key);
+                    if(item)perDay[day]=item;
                 });
-                return {period:index+1,time:times.join(" / "),entries};
+                const [kind,start,end]=key.split("|");
+                return {perDay,time:`${start}${end?` – ${end}`:""}`};
             });
             const head=`<tr><th>PERIOD</th><th>TIME</th>${days.map(day=>`<th>${esc(day.toUpperCase())}</th>`).join("")}</tr>`;
-            const body=orderedPeriods.map(period=>`<tr><td><strong>${esc(period.period)}</strong></td><td style="white-space:nowrap">${esc(period.time)}</td>${days.map(day=>{
-                const row=period.entries[day];
-                if(!row)return '<td class="empty-slot" style="min-width:120px;text-align:center;color:var(--muted)">—</td>';
-                const color=row.teacherId==null?"#f1f5f9":(teacherColors.get(String(row.teacherId))||"#e2e8f0");
-                const lesson=row.subjectName||row.activityTitle||"Lesson";
-                return `<td title="${esc(row.teacherName||"Teacher not assigned")}" style="background:${color};color:#172033;font-weight:600;min-width:120px">${esc(lesson)}</td>`;
-            }).join("")}</tr>`).join("");
+            const body=rowDefs.map((def,i)=>{
+                const sample=Object.values(def.perDay)[0];
+                const periodLabel=sample?.kind==="activity"?(sample.activityType||"ACTIVITY").toUpperCase():(sample?.periodNumber??i+1);
+                return `<tr><td><strong>${esc(periodLabel)}</strong></td><td style="white-space:nowrap">${esc(def.time)}</td>${days.map(day=>{
+                    const item=def.perDay[day];
+                    if(!item)return '<td class="empty-slot" style="min-width:120px;text-align:center;color:var(--muted)">—</td>';
+                    if(item.kind==="activity"){
+                        return `<td style="background:#e2e8f0;color:#334155;font-weight:700;text-align:center;min-width:120px">${esc(item.title||item.activityType||"Activity")}</td>`;
+                    }
+                    const row=classRows.find(r=>r.dayName===day&&r.startTime===item.startTime&&r.endTime===item.endTime);
+                    if(!row)return '<td class="empty-slot" style="min-width:120px;text-align:center;color:var(--muted)">—</td>';
+                    const color=row.teacherId==null?"#f1f5f9":(teacherColors.get(String(row.teacherId))||"#e2e8f0");
+                    const lesson=row.subjectName||row.activityTitle||"Lesson";
+                    return `<td title="${esc(row.teacherName||"Teacher not assigned")}" style="background:${color};color:#172033;font-weight:600;min-width:120px">${esc(lesson)}</td>`;
+                }).join("")}</tr>`;
+            }).join("");
             return `<div style="margin-top:18px"><h4 style="margin:0 0 8px">${esc(classLabel)}</h4><div style="overflow-x:auto"><table class="preview-table"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
         }).join("");
         const legend=teacherIds.length?`<div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:10px"><strong style="width:100%">TEACHER COLOUR KEY</strong>${teacherIds.map(id=>`<span style="display:inline-flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:17px;height:17px;border-radius:4px;background:${teacherColors.get(id)};border:1px solid #64748b"></span><span>${esc(teacherNames.get(id)||`Teacher ${id}`)}</span></span>`).join("")}</div>`:"";
         const created=version.createdAt?new Date(version.createdAt).toLocaleString():"";
-        return `<details class="panel" ${index===0?'open':''} style="margin:12px 0"><summary style="cursor:pointer;padding:14px;font-weight:700">${esc(version.versionName||`Draft version ${version.versionNumber}`)} <span class="badge">${esc(version.status||"draft")}</span> <small style="font-weight:400;color:var(--muted)"> · ${rows.length} periods · ${esc(created)}</small></summary><div class="panel-body" style="padding-top:0">${classTables||'<div class="empty-state">This version has no saved timetable entries.</div>'}${legend}</div></details>`;
+        return `<details class="panel" ${index===0?'open':''} style="margin:12px 0"><summary style="cursor:pointer;padding:14px;font-weight:700">${esc(version.versionName||`Draft version ${version.versionNumber}`)} <span class="badge">${esc(version.status||"draft")}</span> <small style="font-weight:400;color:var(--muted)"> · ${rows.length} assigned periods · ${esc(created)}</small></summary><div class="panel-body" style="padding-top:0">${classTables||'<div class="empty-state">This version has no saved timetable entries.</div>'}${legend}</div></details>`;
     }).join("");
 }
 
