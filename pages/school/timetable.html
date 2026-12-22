@@ -685,7 +685,7 @@ button,input,select{font:inherit}
 <section class="wizard-step" data-wizard-step="10">
     <div class="wizard-step-heading"><div class="wizard-step-icon"><i class="fas fa-calendar-plus"></i></div><div><h2>Generate Timetables</h2><p>Generate draft timetables for the selected classes after a successful feasibility check.</p></div></div>
     <section class="panel"><div class="panel-header"><div><h2>Draft Generation</h2><p>Generation must not automatically publish the timetable.</p></div></div><div class="panel-body">
-        <div class="status-message warning" id="generationStatus">The timetable-generation backend has not yet been connected. No timetable has been generated.</div>
+        <div class="status-message warning" id="generationStatus">A successful feasibility check enables draft generation. Generated timetables remain unpublished until explicitly reviewed and published.</div>
         <div style="margin-top:15px"><button class="btn btn-primary" id="generateBtn" type="button" disabled><i class="fas fa-wand-magic-sparkles"></i> Generate Draft Timetables</button></div>
         <div class="info-strip">A generated timetable must remain a draft until it has been reviewed and explicitly published. Publishing is a separate operation.</div>
     </div></section>
@@ -728,6 +728,7 @@ let requirementData=null;
 let requirementRows=[];
 let selectedGenerationClassIds=new Set();
 let requirementsSaved=false;
+let lastFeasibilityResult=null;
 
 const WIZARD_STEPS=[
 "Academic Year","Operating Days","Curricular Schedule","Co-curricular Schedule",
@@ -744,7 +745,7 @@ toast.className=`toast ${type}`;toast.textContent=message;
 $("toastContainer").appendChild(toast);setTimeout(()=>toast.remove(),4500);
 }
 function setLoading(value){$("pageLoading").hidden=!value;$("configurationContent").hidden=value;}
-function markUnsaved(){$("saveMessage").textContent="You have unsaved changes.";}
+function markUnsaved(){$("saveMessage").textContent="You have unsaved changes.";lastFeasibilityResult=null;$("generateBtn").disabled=true;}
 function timeToMinutes(value){
 if(!/^\d{2}:\d{2}$/.test(String(value)))return null;
 const [h,m]=value.split(":").map(Number);
@@ -1648,6 +1649,8 @@ function updateBulkTemplateFromUI() {
 
     bulkRequirementsDirty = true;
 requirementsSaved = false;
+lastFeasibilityResult=null;
+$("generateBtn").disabled=true;
 
 $("bulkSaveMessage").textContent =
     "You have unsaved requirement changes.";
@@ -2053,9 +2056,13 @@ updateCheckButtonState();
 }
 function updateCheckButtonState(){
 const configSaved=$("saveMessage").textContent.startsWith("Saved successfully") || $("saveMessage").textContent.startsWith("Saved configuration");
-$("runCheckBtn").disabled=!(selectedGenerationClassIds.size>0 && requirementsSaved && configSaved);
+const ready=selectedGenerationClassIds.size>0 && requirementsSaved && configSaved;
+$("runCheckBtn").disabled=!ready;
+$("generateBtn").disabled=!(ready && lastFeasibilityResult && ["feasible","feasible_with_warnings"].includes(lastFeasibilityResult.status));
 }
 function renderFeasibilityResult(result){
+lastFeasibilityResult=result;
+updateCheckButtonState();
 const status=$("checkStatus");
 const labels={feasible:"Feasible — a valid timetable arrangement was found.",feasible_with_warnings:"Feasible with warnings — a valid arrangement was found, but some preferences could not be met.",infeasible:"Infeasible — no valid arrangement was found after the search completed.",search_incomplete:"Search incomplete — the search limit was reached; feasibility is not confirmed."};
 status.className="status-message "+(result.status==="feasible"?"success":result.status==="feasible_with_warnings"||result.status==="search_incomplete"?"warning":"error");
@@ -2072,21 +2079,26 @@ $("generationClassesList").addEventListener("change",e=>{
 const input=e.target.closest("[data-generation-class]");if(!input)return;
 const id=Number(input.dataset.generationClass);
 if(input.checked)selectedGenerationClassIds.add(id);else selectedGenerationClassIds.delete(id);
+lastFeasibilityResult=null;
+$("generateBtn").disabled=true;
 $("checkSummary").hidden=true;$("checkIssues").innerHTML="";
 $("checkStatus").className="status-message warning";$("checkStatus").textContent="Class selection changed. Run the feasibility check again.";
 updateSelectedClassCount();
 });
 $("selectAllClassesBtn").addEventListener("click",()=>{
+lastFeasibilityResult=null;$("generateBtn").disabled=true;
 (requirementData?.classes||[]).forEach(c=>selectedGenerationClassIds.add(classIdOf(c)));
 renderGenerationClasses();
 });
-$("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.clear();renderGenerationClasses();});
+$("clearClassesBtn").addEventListener("click",()=>{lastFeasibilityResult=null;$("generateBtn").disabled=true;selectedGenerationClassIds.clear();renderGenerationClasses();});
 
 
 /* =====================================================
    ACADEMIC YEAR CHANGE
 ===================================================== */
 $("academicYear").addEventListener("change", async e => {
+    lastFeasibilityResult=null;
+    $("generateBtn").disabled=true;
     const next = e.target.value;
 
     if (
@@ -2100,6 +2112,8 @@ $("academicYear").addEventListener("change", async e => {
     selectedAcademicYearId = next;
 
     selectedGenerationClassIds.clear();
+    lastFeasibilityResult=null;
+    $("generateBtn").disabled=true;
     bulkSelectedClassIds.clear();
 
     requirementData = null;
@@ -2265,8 +2279,36 @@ else showToast(result.message||"Feasibility check completed with issues.","warni
 }catch(error){$("checkStatus").className="status-message error";$("checkStatus").textContent=error.message;showToast(error.message,"error");}
 finally{button.innerHTML='<i class="fas fa-check-double"></i> Check Selected Classes';updateCheckButtonState();}
 });
-$("generateBtn").addEventListener("click",()=>{
-showToast("The timetable-generation API has not been implemented. Nothing was generated.","warning");
+$("generateBtn").addEventListener("click",async()=>{
+if(!lastFeasibilityResult||!["feasible","feasible_with_warnings"].includes(lastFeasibilityResult.status)){
+showToast("Run a successful feasibility check before generating.","warning");return;
+}
+if(!confirm("Generate a new draft timetable for the selected classes? Existing published timetables will not be changed."))return;
+const button=$("generateBtn");
+button.disabled=true;button.innerHTML='<i class="fas fa-spinner fa-spin"></i> Generating draft...';
+$("generationStatus").className="status-message warning";
+$("generationStatus").textContent="Rechecking the selected classes and saving a new draft timetable. Please wait...";
+try{
+const result=await apiRequest("POST",{academicYearId:Number(selectedAcademicYearId),selectedClassIds:[...selectedGenerationClassIds],generate:true},null,CHECK_API);
+if(result.generated){
+lastFeasibilityResult=null;
+$("generationStatus").className="status-message success";
+$("generationStatus").textContent=`Draft timetable generated successfully. Version ${result.versionNumber} (ID ${result.versionId}); ${result.generatedEntries} timetable periods saved across ${result.generatedSessions} lesson sessions. The draft has not been published.`;
+showToast("Draft timetable generated successfully.");
+}else{
+renderFeasibilityResult(result);
+$("generationStatus").className="status-message error";
+$("generationStatus").textContent=result.message||"Generation could not be completed. No draft was saved.";
+showToast(result.message||"Generation could not be completed.","error");
+}
+}catch(error){
+$("generationStatus").className="status-message error";
+$("generationStatus").textContent=error.message||"Generation failed. No draft was saved.";
+showToast(error.message||"Generation failed.","error");
+}finally{
+button.innerHTML='<i class="fas fa-wand-magic-sparkles"></i> Generate Draft Timetables';
+updateCheckButtonState();
+}
 });
 
 /* =====================================================
