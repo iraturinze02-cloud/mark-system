@@ -818,7 +818,7 @@ td strong {
             <div>
                 <h3>Assessment Overview</h3>
                 <p>
-                    View, monitor and manage tests and their assessment settings.
+                    View and manage normal tests and examinations in one place.
                 </p>
             </div>
 
@@ -827,7 +827,7 @@ td strong {
                 id="addTestBtn"
                 onclick="openAddModal()">
                 <span aria-hidden="true">＋</span>
-                Create New Test
+                Create Assessment
             </button>
         </div>
 
@@ -836,14 +836,15 @@ td strong {
             <input
                 type="search"
                 id="searchInput"
-                placeholder="Search by test name..."
+                placeholder="Search by assessment name..."
                 oninput="renderTests()">
 
             <select id="statusFilter" onchange="renderTests()">
                 <option value="all">All statuses</option>
                 <option value="draft">Draft</option>
                 <option value="open">Open</option>
-                <option value="closed">Closed</option>
+                <option value="closed">Closed Tests</option>
+                <option value="examination">Examinations</option>
             </select>
 
         </div>
@@ -889,7 +890,7 @@ td strong {
     <div class="modal-content">
 
         <div class="modal-header">
-            <h3 id="modalTitle">Create New Test</h3>
+            <h3 id="modalTitle">Create Assessment</h3>
 
             <button
                 class="close-modal"
@@ -1172,7 +1173,22 @@ async function loadOptions() {
 async function loadTests() {
     const result = await apiRequest("/api/tests");
 
-    tests = result.tests || [];
+    const normalTests = result.tests || [];
+    const examinations = (result.examinations || []).map(item => ({
+        id: `examination-${item.id}`,
+        examination_id: String(item.id),
+        assessment_type: "examination",
+        test_name: item.exam_name,
+        status: "examination",
+        closing_at: null,
+        created_at: item.created_at,
+        creator_name: "Administrator",
+        can_manage: false,
+        schools: [{ id: item.school_id, school_name: item.school_name }],
+        classes: [{ id: item.class_id, class_name: item.class_name }],
+        subjects: [{ id: item.subject_id, subject_name: item.subject_name, total_marks: item.total_marks }]
+    }));
+    tests = [...normalTests, ...examinations];
 
     renderTests();
 }
@@ -1206,7 +1222,7 @@ function renderTests() {
         tbody.innerHTML = `
             <tr>
                 <td colspan="8" class="empty">
-                    No Tests found.
+                    No assessments found.
                 </td>
             </tr>
         `;
@@ -1301,8 +1317,7 @@ function renderTests() {
                     <strong>${escapeHTML(test.test_name)}</strong>
 
                     <div class="hint">
-                        Created by
-                        ${escapeHTML(test.creator_name || "Administrator")}
+                        ${test.assessment_type === "examination" ? "Examination · no closing deadline" : `Normal Test · Created by ${escapeHTML(test.creator_name || "Administrator")}`}
                     </div>
                 </td>
 
@@ -1323,7 +1338,7 @@ function renderTests() {
                 </td>
 
                 <td>
-                    ${formatDate(test.closing_at)}
+                    ${test.assessment_type === "examination" ? "Not applicable" : formatDate(test.closing_at)}
                 </td>
 
                 <td>
@@ -1384,7 +1399,7 @@ function openAddModal() {
     subjectTotalMarks = {};
 
     document.getElementById("modalTitle").textContent =
-        "Create New Test";
+        "Create Assessment";
 
     document.getElementById("testName").value = "";
     document.getElementById("closingAt").value = "";
