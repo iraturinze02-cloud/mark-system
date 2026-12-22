@@ -36,7 +36,7 @@ export async function onRequestGet(context) {
             const settingsId = settings.rows[0].id;
             const structureResult = await client.query(`
                 SELECT td.id AS day_id, td.day_of_week,
-                       ts.id AS slot_id, ts.start_time, ts.end_time,
+                       ts.id AS slot_id, tr.category, ts.start_time, ts.end_time,
                        ROW_NUMBER() OVER (
                            PARTITION BY td.id
                            ORDER BY ts.start_time, ts.end_time, ts.id
@@ -68,6 +68,7 @@ export async function onRequestGet(context) {
                 if (row.slot_id != null) dayMap.get(day).slots.push({
                     slotId: String(row.slot_id),
                     periodNumber: Number(row.chronological_period_number),
+                    category: row.category,
                     startTime: String(row.start_time).slice(0, 5),
                     endTime: String(row.end_time).slice(0, 5)
                 });

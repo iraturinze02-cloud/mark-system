@@ -97,10 +97,15 @@ export async function onRequestPost(context) {
 
         const [daysRes, slotsRes, activitiesRes, curricularRes, coReqRes, curricularAssignRes, coAssignRes, availabilityRes, limitsRes] = await Promise.all([
             client.query(`SELECT id,day_of_week,is_enabled FROM timetable_days WHERE settings_id=$1`, [settingsId]),
-            client.query(`SELECT ts.id,td.day_of_week,tr.category,ts.period_number,ts.start_time,ts.end_time
+            client.query(`SELECT ts.id,td.day_of_week,tr.category,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY td.id
+                        ORDER BY ts.start_time,ts.end_time,ts.id
+                    ) AS chronological_period_number,
+                    ts.start_time,ts.end_time
                 FROM timetable_slots ts JOIN timetable_time_ranges tr ON tr.id=ts.time_range_id
-                JOIN timetable_days td ON td.id=tr.day_id WHERE td.settings_id=$1
-                ORDER BY td.day_of_week,ts.start_time`, [settingsId]),
+                JOIN timetable_days td ON td.id=tr.day_id WHERE td.settings_id=$1 AND td.is_enabled=TRUE
+                ORDER BY td.day_of_week,ts.start_time,ts.end_time,ts.id`, [settingsId]),
             client.query(`SELECT td.day_of_week,ta.title,ta.start_time,ta.end_time,ta.applies_to_all,ta.class_id,ta.subclass_id
                 FROM timetable_activities ta JOIN timetable_days td ON td.id=ta.day_id
                 WHERE td.settings_id=$1`, [settingsId]),
@@ -131,7 +136,7 @@ export async function onRequestPost(context) {
         const enabledDays = new Set(daysRes.rows.filter(r => r.is_enabled).map(r => Number(r.day_of_week)));
         const slots = slotsRes.rows.map(r => ({
             id: Number(r.id), day: Number(r.day_of_week), category: r.category,
-            period: Number(r.period_number), start: mins(r.start_time), end: mins(r.end_time),
+            period: Number(r.chronological_period_number), start: mins(r.start_time), end: mins(r.end_time),
             startTime: String(r.start_time).slice(0,5), endTime: String(r.end_time).slice(0,5)
         })).filter(s => s.start != null && s.end != null && s.end > s.start && enabledDays.has(s.day));
         if (!slots.length) addIssue(issues, "error", "NO_SLOTS", "No usable timetable periods were found. Check the operating days and time ranges.");
@@ -258,7 +263,19 @@ export async function onRequestPost(context) {
             if(e.teacherId!=null){occupiedTeacher.add(`${e.teacherId}:${e.slotId}`);teacherWeekCount.set(e.teacherId,(teacherWeekCount.get(e.teacherId)||0)+1);const k=`${e.teacherId}:${e.day}`;teacherDayCount.set(k,(teacherDayCount.get(k)||0)+1);}
         }
         let nodes=0,limitHit=false;
-        const sortedSessions=[...sessions].sort((a,b)=>candidateMap.get(a).length-candidateMap.get(b).length || Number(b.double)-Number(a.double));
+        const requirementFlexibility = new Map();
+        for (const session of sessions) {
+            const key = session.req.key;
+            const count = candidateMap.get(session)?.length ?? 0;
+            requirementFlexibility.set(key, Math.min(requirementFlexibility.get(key) ?? Infinity, count));
+        }
+        // Keep sessions belonging to the same subject together in the search order.
+        // This lets the placement scorer cluster repeated weekly periods.
+        const sortedSessions=[...sessions].sort((a,b)=>
+            (requirementFlexibility.get(a.req.key)??0)-(requirementFlexibility.get(b.req.key)??0) ||
+            a.req.key.localeCompare(b.req.key) ||
+            Number(b.double)-Number(a.double) || a.index-b.index
+        );
         function canPlace(session,cand){
             const r=session.req;
             for(const s of cand.slots){
@@ -291,7 +308,27 @@ export async function onRequestPost(context) {
             if(index>=sortedSessions.length) return true;
             if(++nodes>SEARCH_LIMIT){limitHit=true;return false;}
             const session=sortedSessions[index];
-            const options=[...(candidateMap.get(session)||[])].sort((a,b)=>b.preference-a.preference || a.slots[0].day-b.slots[0].day || a.slots[0].start-b.slots[0].start);
+            const adjacencyCost = candidate => {
+                const related = placements.filter(p => p.session.req.key === session.req.key)
+                    .flatMap(p => p.cand.slots);
+                if (!related.length) return 0;
+                let best = Infinity;
+                for (const slot of candidate.slots) {
+                    for (const prior of related) {
+                        const gap = slot.day === prior.day
+                            ? Math.max(0, Math.max(prior.start - slot.end, slot.start - prior.end))
+                            : 10000 + Math.abs(slot.day - prior.day) * 1000;
+                        best = Math.min(best, gap);
+                    }
+                }
+                return best;
+            };
+            const options=[...(candidateMap.get(session)||[])].sort((a,b)=>
+                b.preference-a.preference ||
+                adjacencyCost(a)-adjacencyCost(b) ||
+                a.slots[0].day-b.slots[0].day ||
+                a.slots[0].start-b.slots[0].start
+            );
             for(const cand of options){
                 if(!canPlace(session,cand)) continue;
                 place(session,cand,true);placements.push({session,cand});
