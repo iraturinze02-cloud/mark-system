@@ -410,7 +410,7 @@ toast.className=`toast ${type}`;toast.textContent=message;
 $("toastContainer").appendChild(toast);setTimeout(()=>toast.remove(),4500);
 }
 function setLoading(value){$("pageLoading").hidden=!value;$("configurationContent").hidden=value;}
-function markUnsaved(){$("saveMessage").textContent="You have unsaved changes.";}
+function markUnsaved(){invalidateTimetableCheck();$("saveMessage").textContent="You have unsaved changes.";}
 function timeToMinutes(value){
 if(!/^\d{2}:\d{2}$/.test(String(value)))return null;
 const [h,m]=value.split(":").map(Number);
@@ -648,6 +648,7 @@ if(day.ranges.some(r=>s<timeToMinutes(r.endTime)&&e>timeToMinutes(r.startTime)))
 return true;
 }
 async function saveConfiguration(){
+invalidateTimetableCheck();
 if(isSaving)return;
 try{validateBeforeSave();}catch(e){showToast(e.message,"warning");return;}
 const payload={
@@ -826,6 +827,7 @@ result.push(row);
 return result;
 }
 async function saveRequirements(){
+invalidateTimetableCheck();
 if(!requirementData)return showToast("Load requirements first.","warning");
 const scope=getCurrentScope();
 if(!scope.classId)return showToast("Select a class first.","warning");
@@ -903,7 +905,7 @@ $("selectAllClassesBtn").addEventListener("click",()=>{
 (requirementData?.classes||[]).forEach(c=>selectedGenerationClassIds.add(classIdOf(c)));
 invalidateTimetableCheck();renderGenerationClasses();
 });
-$("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.clear();renderGenerationClasses();});
+$("clearClassesBtn").addEventListener("click",()=>{selectedGenerationClassIds.clear();invalidateTimetableCheck();renderGenerationClasses();});
 
 /* =====================================================
    REQUIREMENT UI EVENTS
@@ -1043,9 +1045,9 @@ const button=$("generateBtn");button.disabled=true;button.textContent="Generatin
 $("generationStatus").className="status-message warning";$("generationStatus").textContent="Rechecking the timetable and saving a new draft version. Existing published versions will not be changed.";
 try{
 const data=await apiRequest("POST",timetableCheckPayload(true),null,CHECK_API);
-if(data.generated){$("generationStatus").className="status-message success";$("generationStatus").textContent=`Draft version ${data.generated.versionNumber} created successfully with ${data.generated.entries} timetable entries. It has not been published.`;showToast("Draft timetables generated successfully.","success");}
+if(data.generated){lastTimetableCheck=null;$("generateBtn").disabled=true;$("generationStatus").className="status-message success";$("generationStatus").textContent=`Draft version ${data.generated.versionNumber} created successfully with ${data.generated.entries} timetable entries. It has not been published.`;showToast("Draft timetables generated successfully.","success");}
 else{displayCheckResult(data);$("generationStatus").className="status-message error";$("generationStatus").textContent=data.message||"Generation was not completed.";showToast(data.message||"Generation was not completed.","error");}
-}catch(error){$("generationStatus").className="status-message error";$("generationStatus").textContent=error.message;showToast(error.message,"error");}
+}catch(error){lastTimetableCheck=null;$("generateBtn").disabled=true;$("generationStatus").className="status-message error";$("generationStatus").textContent=error.message;showToast(error.message,"error");}
 finally{button.disabled=!(lastTimetableCheck&&["feasible","feasible_with_warnings"].includes(lastTimetableCheck.status));button.innerHTML='<i class="fas fa-wand-magic-sparkles"></i> Generate Draft Timetables';}
 });
 
