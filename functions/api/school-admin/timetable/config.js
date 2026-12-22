@@ -771,38 +771,84 @@ export async function onRequestPut(context) {
         const settingsId = settingsResult.rows[0].id;
 
         /*
-         * Rebuild the configuration for this year.
-         * Cascading foreign keys remove its old ranges,
-         * slots and activities.
+         * Safely refresh this year's configuration without deleting
+         * timetable slots that are referenced by saved draft or published
+         * timetable entries. Those slots are historical timetable data and
+         * must remain available for timetable viewing and printing.
          *
-         * This does not delete timetable entries or versions.
+         * Reuse the existing weekday rows, remove only unreferenced slots,
+         * retain their referenced time ranges, and add the new ranges/slots.
          */
-        await client.query(`
-            DELETE FROM timetable_days
+        const existingDaysResult = await client.query(`
+            SELECT id, day_of_week
+            FROM timetable_days
             WHERE settings_id = $1
+            FOR UPDATE
         `, [settingsId]);
 
-        const dayIds = new Map();
+        const dayIds = new Map(
+            existingDaysResult.rows.map(row => [
+                Number(row.day_of_week), row.id
+            ])
+        );
 
+        // Update existing weekday records in place; add only missing days.
         for (const day of days) {
-            const dayResult = await client.query(`
-                INSERT INTO timetable_days (
-                    settings_id,
-                    day_of_week,
-                    is_enabled
-                )
-                VALUES ($1, $2, $3)
-                RETURNING id
-            `, [
-                settingsId,
-                day.dayOfWeek,
-                day.isEnabled
-            ]);
+            const existingDayId = dayIds.get(day.dayOfWeek);
 
-            dayIds.set(
-                day.dayOfWeek,
-                dayResult.rows[0].id
-            );
+            if (existingDayId) {
+                await client.query(`
+                    UPDATE timetable_days
+                    SET is_enabled = $1
+                    WHERE id = $2
+                `, [day.isEnabled, existingDayId]);
+            } else {
+                const dayResult = await client.query(`
+                    INSERT INTO timetable_days (
+                        settings_id,
+                        day_of_week,
+                        is_enabled
+                    )
+                    VALUES ($1, $2, $3)
+                    RETURNING id
+                `, [settingsId, day.dayOfWeek, day.isEnabled]);
+
+                dayIds.set(day.dayOfWeek, dayResult.rows[0].id);
+            }
+        }
+
+        const existingDayIds = [...dayIds.values()];
+
+        if (existingDayIds.length) {
+            // Activities are configuration, not generated timetable entries.
+            await client.query(`
+                DELETE FROM timetable_activities
+                WHERE day_id = ANY($1::bigint[])
+            `, [existingDayIds]);
+
+            // Never delete a slot that is still used by a timetable entry.
+            await client.query(`
+                DELETE FROM timetable_slots ts
+                USING timetable_time_ranges tr
+                WHERE ts.time_range_id = tr.id
+                  AND tr.day_id = ANY($1::bigint[])
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM timetable_entries te
+                      WHERE te.slot_id = ts.id
+                  )
+            `, [existingDayIds]);
+
+            // A time range is removable only when no slots remain under it.
+            await client.query(`
+                DELETE FROM timetable_time_ranges tr
+                WHERE tr.day_id = ANY($1::bigint[])
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM timetable_slots ts
+                      WHERE ts.time_range_id = tr.id
+                  )
+            `, [existingDayIds]);
         }
 
         let createdSlots = 0;
