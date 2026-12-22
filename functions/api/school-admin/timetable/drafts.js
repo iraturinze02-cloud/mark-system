@@ -26,6 +26,24 @@ export async function onRequestGet(context) {
         if (!year.rows.length) return fail("The selected academic year does not belong to your school.", 404);
 
         const result = await client.query(`
+            WITH chronological_slots AS (
+                SELECT
+                    ts.id AS slot_id,
+                    td.day_of_week,
+                    ts.start_time,
+                    ts.end_time,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY td.id
+                        ORDER BY ts.start_time, ts.end_time, ts.id
+                    ) AS chronological_period_number
+                FROM timetable_slots ts
+                JOIN timetable_time_ranges tr ON tr.id=ts.time_range_id
+                JOIN timetable_days td ON td.id=tr.day_id
+                JOIN school_timetable_settings slot_settings ON slot_settings.id=td.settings_id
+                WHERE slot_settings.school_id=$1
+                  AND slot_settings.academic_year_id=$2
+                  AND td.is_enabled=TRUE
+            )
             SELECT
                 v.id AS version_id,
                 v.version_number,
@@ -38,7 +56,7 @@ export async function onRequestGet(context) {
                 te.subclass_id,
                 sc.subclass_name,
                 td.day_of_week,
-                ts.period_number,
+                COALESCE(cs.chronological_period_number, ts.period_number) AS period_number,
                 ts.start_time,
                 ts.end_time,
                 te.category,
@@ -55,12 +73,13 @@ export async function onRequestGet(context) {
             LEFT JOIN timetable_slots ts ON ts.id=te.slot_id
             LEFT JOIN timetable_time_ranges tr ON tr.id=ts.time_range_id
             LEFT JOIN timetable_days td ON td.id=tr.day_id
+            LEFT JOIN chronological_slots cs ON cs.slot_id=ts.id
             LEFT JOIN subjects s ON s.id=te.subject_id
             LEFT JOIN teachers t ON t.id=te.teacher_id AND t.school_id=sts.school_id
             LEFT JOIN users u ON u.id=t.user_id
             WHERE sts.school_id=$1 AND sts.academic_year_id=$2
             ORDER BY v.created_at DESC, v.version_number DESC,
-                c.class_name, sc.subclass_name, td.day_of_week, ts.start_time, ts.period_number
+                c.class_name, sc.subclass_name, td.day_of_week, ts.start_time, ts.end_time, ts.id
         `, [schoolId, yearId]);
 
         const versions = new Map();
