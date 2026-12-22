@@ -896,8 +896,24 @@ if(!day.isEnabled)return;
 day.ranges.forEach(range=>{
 const start=timeToMinutes(range.startTime),end=timeToMinutes(range.endTime),duration=Number(range.periodMinutes);
 if(start===null||end===null||end<=start||!Number.isInteger(duration)||duration<=0||(end-start)%duration!==0)return;
-for(let p=1;p<=(end-start)/duration;p++){const s=start+(p-1)*duration;rows.push({dayName:day.dayName,category:range.category,period:p,start:minutesToTime(s),end:minutesToTime(s+duration),duration});}
+for(let p=1;p<=(end-start)/duration;p++){
+const slotStart=start+(p-1)*duration;
+rows.push({dayName:day.dayName,category:range.category,start:minutesToTime(slotStart),end:minutesToTime(slotStart+duration),duration,_startMinutes:slotStart});
+}
 });
+});
+// Number periods continuously through the day, across all curricular and
+// co-curricular ranges. Do not restart at 1 when a new range begins.
+const dayCounters=new Map();
+rows.sort((a,b)=>{
+const dayCompare=DAYS.findIndex(d=>d.name===a.dayName)-DAYS.findIndex(d=>d.name===b.dayName);
+return dayCompare||a._startMinutes-b._startMinutes||timeToMinutes(a.end)-timeToMinutes(b.end);
+});
+rows.forEach(row=>{
+const next=(dayCounters.get(row.dayName)||0)+1;
+dayCounters.set(row.dayName,next);
+row.period=next;
+delete row._startMinutes;
 });
 return rows;
 }
@@ -2100,13 +2116,43 @@ function renderGeneratedDrafts(versions){
         const classTables=[...grouped.values()].map(classRows=>{
             const classLabel=classRows[0].className+(classRows[0].subclassName?` — ${classRows[0].subclassName}`:"");
             const days=[...new Set(classRows.map(r=>r.dayName).filter(Boolean))].sort((a,b)=>dayOrder.indexOf(a)-dayOrder.indexOf(b));
-            const periods=new Map();
+            // Re-number each day's saved slots by clock time. The database's
+            // period_number restarts inside each time range, so it must not be
+            // used to order the final timetable.
+            const slotsByDay=new Map();
+            days.forEach(day=>slotsByDay.set(day,[]));
             classRows.forEach(row=>{
-                const key=`${row.periodNumber??""}|${row.startTime||""}|${row.endTime||""}`;
-                if(!periods.has(key))periods.set(key,{period:row.periodNumber??"",time:`${row.startTime||""}${row.endTime?` – ${row.endTime}`:""}`,entries:{}});
-                periods.get(key).entries[row.dayName]=row;
+                if(!slotsByDay.has(row.dayName))slotsByDay.set(row.dayName,[]);
+                slotsByDay.get(row.dayName).push(row);
             });
-            const orderedPeriods=[...periods.values()].sort((a,b)=>Number(a.period)-Number(b.period));
+            const orderedByDay=new Map();
+            let maxPeriods=0;
+            slotsByDay.forEach((dayRows,day)=>{
+                dayRows.sort((a,b)=>{
+                    const startDiff=(timeToMinutes(a.startTime)??0)-(timeToMinutes(b.startTime)??0);
+                    return startDiff||((timeToMinutes(a.endTime)??0)-(timeToMinutes(b.endTime)??0));
+                });
+                // Collapse duplicate records for the same clock slot while
+                // retaining one entry per day/period cell.
+                const unique=[];
+                const seen=new Set();
+                dayRows.forEach(row=>{
+                    const key=`${row.startTime||""}|${row.endTime||""}`;
+                    if(seen.has(key))return;
+                    seen.add(key);unique.push(row);
+                });
+                orderedByDay.set(day,unique);
+                maxPeriods=Math.max(maxPeriods,unique.length);
+            });
+            const orderedPeriods=Array.from({length:maxPeriods},(_,index)=>{
+                const entries={};
+                const times=[];
+                orderedByDay.forEach((dayRows,day)=>{
+                    const row=dayRows[index];
+                    if(row){entries[day]=row;const label=`${row.startTime||""}${row.endTime?` – ${row.endTime}`:""}`;if(label.trim()&&!times.includes(label))times.push(label);}
+                });
+                return {period:index+1,time:times.join(" / "),entries};
+            });
             const head=`<tr><th>PERIOD</th><th>TIME</th>${days.map(day=>`<th>${esc(day.toUpperCase())}</th>`).join("")}</tr>`;
             const body=orderedPeriods.map(period=>`<tr><td><strong>${esc(period.period)}</strong></td><td style="white-space:nowrap">${esc(period.time)}</td>${days.map(day=>{
                 const row=period.entries[day];
