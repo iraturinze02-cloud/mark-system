@@ -761,7 +761,7 @@ function minutesToTime(value){return String(Math.floor(value/60)).padStart(2,"0"
 async function apiRequest(method="GET",payload=null,yearId=null,urlOverride=null){
 let url=urlOverride||API_URL;
 if(method==="GET"&&yearId)url+=(url.includes("?")?"&":"?")+"academic_year_id="+encodeURIComponent(yearId);
-const options={method,credentials:"same-origin",headers:{"Accept":"application/json"}};
+const options={method,credentials:"same-origin",cache:method==="GET"?"no-store":"default",headers:{"Accept":"application/json"}};
 if(payload){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(payload);}
 const response=await fetch(url,options);
 let data;
@@ -2126,6 +2126,7 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
                 (day.slots||[]).forEach(slot=>items.push({...slot,kind:"slot"}));
                 (day.activities||[]).filter(activity=>
                     activity.appliesToAll===true ||
+                    activity.classId==null ||
                     (Number(activity.classId)===Number(first.classId) &&
                      (activity.subclassId==null || Number(activity.subclassId)===Number(first.subclassId)))
                 ).forEach(activity=>items.push({...activity,kind:"activity"}));
@@ -2161,7 +2162,8 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
                 const [kind,start,end]=key.split("|");
                 return {perDay,time:`${start}${end?` – ${end}`:""}`};
             });
-            const head=`<tr><th>PERIOD</th><th>TIME</th>${days.map(day=>`<th>${esc(day.toUpperCase())}</th>`).join("")}</tr>`;
+            const dayHeaders={Monday:"MON",Tuesday:"TUE",Wednesday:"WED",Thursday:"THUR",Friday:"FRI",Saturday:"SAT",Sunday:"SUN"};
+            const head=`<tr><th>PERIOD</th><th>TIME</th>${days.map(day=>`<th>${esc(dayHeaders[day]||day.toUpperCase())}</th>`).join("")}</tr>`;
             const body=rowDefs.map((def,i)=>{
                 const sample=Object.values(def.perDay)[0];
                 const periodLabel=sample?.kind==="activity"?(sample.activityType||"ACTIVITY").toUpperCase():(sample?.periodNumber??i+1);
@@ -2175,7 +2177,7 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
                     if(!row)return '<td class="empty-slot" style="min-width:120px;text-align:center;color:var(--muted)">—</td>';
                     const color=row.teacherId==null?"#f1f5f9":(teacherColors.get(String(row.teacherId))||"#e2e8f0");
                     const lesson=row.subjectName||row.activityTitle||"Lesson";
-                    return `<td title="${esc(row.teacherName||"Teacher not assigned")}" style="background:${color};color:#172033;font-weight:600;min-width:120px">${esc(lesson)}</td>`;
+                    return `<td style="background:${color};color:#172033;font-weight:600;min-width:120px">${esc(lesson)}</td>`;
                 }).join("")}</tr>`;
             }).join("");
             return `<div style="margin-top:18px"><h4 style="margin:0 0 8px">${esc(classLabel)}</h4><div style="overflow-x:auto"><table class="preview-table"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
@@ -2343,8 +2345,12 @@ async function goToNextWizardStep() {
 
 // Explicitly connect both wizard navigation buttons. These handlers were
 // missing, which left the visible Next and Previous buttons inactive.
-$("nextStepBtn").addEventListener("click", goToNextWizardStep);
-$("prevStepBtn").addEventListener("click", async () => {
+$("nextStepBtn").addEventListener("click", event => {
+    event.preventDefault();
+    goToNextWizardStep();
+});
+$("prevStepBtn").addEventListener("click", async event => {
+    event.preventDefault();
     const target = Math.max(0, currentWizardStep - 1);
     showWizardStep(target);
     if (target === 6 && !requirementData) {
