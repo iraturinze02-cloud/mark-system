@@ -688,6 +688,10 @@ button,input,select{font:inherit}
         <div class="status-message warning" id="generationStatus">A successful feasibility check enables draft generation. Generated timetables remain unpublished until explicitly reviewed and published.</div>
         <div style="margin-top:15px"><button class="btn btn-primary" id="generateBtn" type="button" disabled><i class="fas fa-wand-magic-sparkles"></i> Generate Draft Timetables</button></div>
         <div class="info-strip">A generated timetable must remain a draft until it has been reviewed and explicitly published. Publishing is a separate operation.</div>
+        <section class="panel" style="margin-top:18px">
+            <div class="panel-header"><div><h2>Generated Timetable Drafts</h2><p>Saved timetable versions for the selected academic year. Select a version below to inspect its timetable periods.</p></div><button class="btn btn-light btn-small" id="refreshDraftsBtn" type="button"><i class="fas fa-rotate"></i> Refresh drafts</button></div>
+            <div class="panel-body"><div id="draftTimetablesList" aria-live="polite"><div class="empty-state">Loading saved timetable drafts...</div></div></div>
+        </section>
     </div></section>
 </section>
 
@@ -712,6 +716,7 @@ button,input,select{font:inherit}
 const API_URL="/api/school-admin/timetable/config";
 const REQUIREMENTS_API="/api/school-admin/timetable/requirements";
 const CHECK_API="/api/school-admin/timetable/check";
+const DRAFTS_API="/api/school-admin/timetable/drafts";
 const DAYS=[
 {id:1,name:"Monday"},{id:2,name:"Tuesday"},{id:3,name:"Wednesday"},
 {id:4,name:"Thursday"},{id:5,name:"Friday"},{id:6,name:"Saturday"},{id:7,name:"Sunday"}
@@ -2060,6 +2065,41 @@ const ready=selectedGenerationClassIds.size>0 && requirementsSaved && configSave
 $("runCheckBtn").disabled=!ready;
 $("generateBtn").disabled=!(ready && lastFeasibilityResult && ["feasible","feasible_with_warnings"].includes(lastFeasibilityResult.status));
 }
+async function loadGeneratedDrafts(yearId=selectedAcademicYearId){
+    const host=$("draftTimetablesList");
+    if(!host)return;
+    if(!yearId){host.innerHTML='<div class="empty-state">Select an academic year to view saved drafts.</div>';return;}
+    host.innerHTML='<div class="empty-state"><i class="fas fa-spinner fa-spin"></i> Loading saved timetable drafts...</div>';
+    try{
+        const data=await apiRequest("GET",null,yearId,DRAFTS_API);
+        renderGeneratedDrafts(data.versions||[]);
+    }catch(error){
+        host.innerHTML=`<div class="status-message error">${escapeHTML(error.message||"Unable to load saved timetable drafts.")}</div>`;
+    }
+}
+
+function renderGeneratedDrafts(versions){
+    const host=$("draftTimetablesList");
+    if(!host)return;
+    if(!versions.length){host.innerHTML='<div class="empty-state">No generated timetable drafts were found for this academic year. Generate a draft to see it here.</div>';return;}
+    host.innerHTML=versions.map((version,index)=>{
+        const rows=Array.isArray(version.entries)?version.entries:[];
+        const grouped=new Map();
+        rows.forEach(row=>{
+            const key=`${row.classId}:${row.subclassId??0}:${row.className}`;
+            if(!grouped.has(key))grouped.set(key,[]);
+            grouped.get(key).push(row);
+        });
+        const classTables=[...grouped.values()].map(classRows=>{
+            const classLabel=classRows[0].className+(classRows[0].subclassName?` — ${classRows[0].subclassName}`:"");
+            const body=classRows.map(row=>`<tr><td>${escapeHTML(row.dayName||"")}</td><td>${escapeHTML(row.periodNumber??"")}</td><td>${escapeHTML(row.startTime||"")} – ${escapeHTML(row.endTime||"")}</td><td>${escapeHTML(row.subjectName||row.activityTitle||"Lesson")}</td><td>${escapeHTML(row.teacherName||"—")}</td></tr>`).join("");
+            return `<div style="margin-top:14px"><h4 style="margin:0 0 8px">${escapeHTML(classLabel)}</h4><div style="overflow-x:auto"><table class="preview-table"><thead><tr><th>Day</th><th>Period</th><th>Time</th><th>Subject / Activity</th><th>Teacher</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+        }).join("");
+        const created=version.createdAt?new Date(version.createdAt).toLocaleString():"";
+        return `<details class="panel" ${index===0?'open':''} style="margin:12px 0"><summary style="cursor:pointer;padding:14px;font-weight:700">${escapeHTML(version.versionName||`Draft version ${version.versionNumber}`)} <span class="badge">${escapeHTML(version.status||"draft")}</span> <small style="font-weight:400;color:var(--muted)"> · ${rows.length} periods · ${escapeHTML(created)}</small></summary><div class="panel-body" style="padding-top:0">${classTables||'<div class="empty-state">This version has no saved timetable entries.</div>'}</div></details>`;
+    }).join("");
+}
+
 function renderFeasibilityResult(result){
 lastFeasibilityResult=result;
 updateCheckButtonState();
@@ -2131,6 +2171,7 @@ $("academicYear").addEventListener("change", async e => {
 
     await loadConfiguration(selectedAcademicYearId);
     await loadRequirements();
+    await loadGeneratedDrafts(selectedAcademicYearId);
 });
 
 /* =====================================================
@@ -2213,6 +2254,20 @@ async function goToNextWizardStep() {
         showToast(error.message, "warning");
     }
 }
+
+// Explicitly connect both wizard navigation buttons. These handlers were
+// missing, which left the visible Next and Previous buttons inactive.
+$("nextStepBtn").addEventListener("click", goToNextWizardStep);
+$("prevStepBtn").addEventListener("click", async () => {
+    const target = Math.max(0, currentWizardStep - 1);
+    showWizardStep(target);
+    if (target === 6 && !requirementData) {
+        try { await loadRequirements(); }
+        catch (error) { showToast(error.message, "error"); }
+    }
+    if (target === 9) updateCheckButtonState();
+});
+
 /* =====================================================
    WIZARD STEP NAVIGATION
 ===================================================== */
@@ -2295,6 +2350,7 @@ lastFeasibilityResult=null;
 $("generationStatus").className="status-message success";
 $("generationStatus").textContent=`Draft timetable generated successfully. Version ${result.versionNumber} (ID ${result.versionId}); ${result.generatedEntries} timetable periods saved across ${result.generatedSessions} lesson sessions. The draft has not been published.`;
 showToast("Draft timetable generated successfully.");
+await loadGeneratedDrafts(selectedAcademicYearId);
 }else{
 renderFeasibilityResult(result);
 $("generationStatus").className="status-message error";
@@ -2320,6 +2376,7 @@ await loadConfiguration(selectedAcademicYearId);
 requirementData=null;await loadRequirements();
 }
 $("refreshBtn").addEventListener("click",reloadWithConfirmation);
+$("refreshDraftsBtn").addEventListener("click",()=>loadGeneratedDrafts(selectedAcademicYearId));
 
 /* =====================================================
    INITIALIZE
@@ -2327,6 +2384,7 @@ $("refreshBtn").addEventListener("click",reloadWithConfirmation);
 async function initializePage(){
 await loadConfiguration();
 if(selectedAcademicYearId)await loadRequirements();
+if(selectedAcademicYearId)await loadGeneratedDrafts(selectedAcademicYearId);
 showWizardStep(0);
 }
 initializePage();
