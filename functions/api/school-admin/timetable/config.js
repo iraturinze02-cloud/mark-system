@@ -413,8 +413,17 @@ export async function onRequestGet(context) {
             ORDER BY day_of_week
         `, [settings.id]);
 
+        // Multiple historical saves may have left identical range rows.
+        // Expose one canonical row for each exact configured range without
+        // deleting historical rows or changing timetable-entry references.
         const rangesResult = await client.query(`
-            SELECT
+            SELECT DISTINCT ON (
+                tr.day_id,
+                tr.category,
+                tr.start_time,
+                tr.end_time,
+                tr.period_minutes
+            )
                 tr.id,
                 tr.day_id,
                 tr.category,
@@ -425,7 +434,13 @@ export async function onRequestGet(context) {
             INNER JOIN timetable_days td
                 ON td.id = tr.day_id
             WHERE td.settings_id = $1
-            ORDER BY td.day_of_week, tr.start_time
+            ORDER BY
+                tr.day_id,
+                tr.category,
+                tr.start_time,
+                tr.end_time,
+                tr.period_minutes,
+                tr.id ASC
         `, [settings.id]);
 
         const activitiesResult = await client.query(`
@@ -447,7 +462,16 @@ export async function onRequestGet(context) {
         `, [settings.id]);
 
         const slotsResult = await client.query(`
-            SELECT
+            SELECT DISTINCT ON (
+                tr.day_id,
+                tr.category,
+                tr.start_time,
+                tr.end_time,
+                tr.period_minutes,
+                ts.period_number,
+                ts.start_time,
+                ts.end_time
+            )
                 ts.id,
                 td.day_of_week,
                 tr.category,
@@ -461,9 +485,15 @@ export async function onRequestGet(context) {
                 ON td.id = tr.day_id
             WHERE td.settings_id = $1
             ORDER BY
-                td.day_of_week,
+                tr.day_id,
+                tr.category,
+                tr.start_time,
+                tr.end_time,
+                tr.period_minutes,
+                ts.period_number,
                 ts.start_time,
-                tr.category
+                ts.end_time,
+                ts.id ASC
         `, [settings.id]);
 
         const days = DAYS.map(day => {
@@ -852,42 +882,128 @@ export async function onRequestPut(context) {
         }
 
         let createdSlots = 0;
+        let reusedRanges = 0;
+        let createdRanges = 0;
+
+        // Read the ranges that survived the safe cleanup above. Referenced
+        // ranges are retained, so an identical configuration can reuse them.
+        const existingRangesResult = await client.query(`
+            SELECT
+                id,
+                day_id,
+                category,
+                start_time::text AS start_time,
+                end_time::text AS end_time,
+                period_minutes
+            FROM timetable_time_ranges
+            WHERE day_id = ANY($1::bigint[])
+            ORDER BY id ASC
+        `, [existingDayIds]);
+
+        const rangeKey = (dayId, category, startTime, endTime, periodMinutes) =>
+            [
+                String(dayId),
+                String(category).toLowerCase(),
+                String(startTime).slice(0, 5),
+                String(endTime).slice(0, 5),
+                String(Number(periodMinutes))
+            ].join('|');
+
+        const existingRangeByKey = new Map();
+        for (const row of existingRangesResult.rows) {
+            const key = rangeKey(
+                row.day_id,
+                row.category,
+                row.start_time,
+                row.end_time,
+                row.period_minutes
+            );
+            // Rows are ordered by id; keep the oldest canonical row.
+            if (!existingRangeByKey.has(key)) {
+                existingRangeByKey.set(key, row);
+            }
+        }
 
         for (const day of enabledDays) {
             const dayId = dayIds.get(day.dayOfWeek);
 
             for (const range of day.ranges) {
-                const rangeResult = await client.query(`
-                    INSERT INTO timetable_time_ranges (
-                        day_id,
-                        category,
-                        start_time,
-                        end_time,
-                        period_minutes
-                    )
-                    VALUES ($1, $2, $3, $4, $5)
-                    RETURNING id
-                `, [
+                const key = rangeKey(
                     dayId,
                     range.category,
                     range.startTime,
                     range.endTime,
                     range.periodMinutes
-                ]);
+                );
 
-                const timeRangeId = rangeResult.rows[0].id;
+                let timeRangeId;
+                const existingRange = existingRangeByKey.get(key);
 
-                for (
-                    let period = 1;
-                    period <= range.periodCount;
-                    period++
-                ) {
+                if (existingRange) {
+                    timeRangeId = existingRange.id;
+                    reusedRanges++;
+                } else {
+                    const rangeResult = await client.query(`
+                        INSERT INTO timetable_time_ranges (
+                            day_id,
+                            category,
+                            start_time,
+                            end_time,
+                            period_minutes
+                        )
+                        VALUES ($1, $2, $3, $4, $5)
+                        RETURNING id
+                    `, [
+                        dayId,
+                        range.category,
+                        range.startTime,
+                        range.endTime,
+                        range.periodMinutes
+                    ]);
+
+                    timeRangeId = rangeResult.rows[0].id;
+                    existingRangeByKey.set(key, {
+                        id: timeRangeId,
+                        day_id: dayId,
+                        category: range.category,
+                        start_time: range.startTime,
+                        end_time: range.endTime,
+                        period_minutes: range.periodMinutes
+                    });
+                    createdRanges++;
+                }
+
+                // Reuse existing period slots and create only genuinely
+                // missing slots. This prevents duplicate slot rows on saves.
+                const existingSlotsResult = await client.query(`
+                    SELECT
+                        period_number,
+                        start_time::text AS start_time,
+                        end_time::text AS end_time
+                    FROM timetable_slots
+                    WHERE time_range_id = $1
+                `, [timeRangeId]);
+
+                const existingSlotKeys = new Set(
+                    existingSlotsResult.rows.map(slot =>
+                        [
+                            Number(slot.period_number),
+                            String(slot.start_time).slice(0, 5),
+                            String(slot.end_time).slice(0, 5)
+                        ].join('|')
+                    )
+                );
+
+                for (let period = 1; period <= range.periodCount; period++) {
                     const startMinutes =
                         range.startMinutes +
                         (period - 1) * range.periodMinutes;
+                    const endMinutes = startMinutes + range.periodMinutes;
+                    const startTime = formatTime(startMinutes);
+                    const endTime = formatTime(endMinutes);
+                    const slotKey = [period, startTime, endTime].join('|');
 
-                    const endMinutes =
-                        startMinutes + range.periodMinutes;
+                    if (existingSlotKeys.has(slotKey)) continue;
 
                     await client.query(`
                         INSERT INTO timetable_slots (
@@ -897,13 +1013,9 @@ export async function onRequestPut(context) {
                             end_time
                         )
                         VALUES ($1, $2, $3, $4)
-                    `, [
-                        timeRangeId,
-                        period,
-                        formatTime(startMinutes),
-                        formatTime(endMinutes)
-                    ]);
+                    `, [timeRangeId, period, startTime, endTime]);
 
+                    existingSlotKeys.add(slotKey);
                     createdSlots++;
                 }
             }
@@ -951,6 +1063,8 @@ export async function onRequestPut(context) {
                 ),
                 activities: activities.length,
                 generatedSlots: createdSlots,
+                reusedRanges,
+                createdRanges,
                 weeklyPeriods: weeklyPeriodCount
             }
         });
