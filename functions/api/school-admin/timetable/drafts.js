@@ -44,6 +44,7 @@ export async function onRequestGet(context) {
                 te.category,
                 te.entry_type,
                 te.activity_title,
+                te.teacher_id,
                 COALESCE(s.subject_name, te.activity_title) AS subject_name,
                 u.full_name AS teacher_name
             FROM school_timetable_settings sts
@@ -93,6 +94,7 @@ export async function onRequestGet(context) {
                     entryType: row.entry_type,
                     activityTitle: row.activity_title,
                     subjectName: row.subject_name,
+                    teacherId: row.teacher_id == null ? null : Number(row.teacher_id),
                     teacherName: row.teacher_name
                 });
             }
