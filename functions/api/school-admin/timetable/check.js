@@ -308,24 +308,27 @@ export async function onRequestPost(context) {
             if(index>=sortedSessions.length) return true;
             if(++nodes>SEARCH_LIMIT){limitHit=true;return false;}
             const session=sortedSessions[index];
-            const adjacencyCost = candidate => {
-                const related = placements.filter(p => p.session.req.key === session.req.key)
-                    .flatMap(p => p.cand.slots);
-                if (!related.length) return 0;
-                let best = Infinity;
-                for (const slot of candidate.slots) {
-                    for (const prior of related) {
-                        const gap = slot.day === prior.day
-                            ? Math.max(0, Math.max(prior.start - slot.end, slot.start - prior.end))
-                            : 10000 + Math.abs(slot.day - prior.day) * 1000;
-                        best = Math.min(best, gap);
-                    }
+            // Spread a subject's weekly periods across operating days. A double
+            // remains a consecutive pair, but separate doubles should not be
+            // stacked on the same day when other days are available.
+            const subjectDayLoad = day => placements
+                .filter(p => p.session.req.key === session.req.key)
+                .reduce((total, p) => total + p.cand.slots.filter(slot => slot.day === day).length, 0);
+            const distributionCost = candidate => {
+                const additions = new Map();
+                for (const slot of candidate.slots) additions.set(slot.day, (additions.get(slot.day) || 0) + 1);
+                let cost = 0;
+                for (const [day, count] of additions) {
+                    const before = subjectDayLoad(day);
+                    // Convex cost balances periods across days and strongly
+                    // discourages a third/fourth period on a day.
+                    cost += (before + count) ** 2 - before ** 2;
                 }
-                return best;
+                return cost;
             };
             const options=[...(candidateMap.get(session)||[])].sort((a,b)=>
+                distributionCost(a)-distributionCost(b) ||
                 b.preference-a.preference ||
-                adjacencyCost(a)-adjacencyCost(b) ||
                 a.slots[0].day-b.slots[0].day ||
                 a.slots[0].start-b.slots[0].start
             );

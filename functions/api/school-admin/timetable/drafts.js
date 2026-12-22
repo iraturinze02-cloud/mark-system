@@ -198,3 +198,61 @@ export async function onRequestGet(context) {
         if (client) await client.end().catch(() => {});
     }
 }
+
+
+// Delete one explicitly selected unpublished draft. Published versions are
+// immutable through this endpoint; only the selected draft's own entries are removed.
+export async function onRequestDelete(context) {
+    const auth = await requireSchoolAdmin(context);
+    if (auth.error) return auth.error;
+    const schoolId = Number(auth.schoolId);
+    if (!Number.isSafeInteger(schoolId) || schoolId <= 0) return fail("Your school account could not be identified.", 403);
+
+    let body;
+    try { body = await context.request.json(); } catch { return fail("Invalid request body."); }
+    let versionId;
+    try { versionId = positiveInteger(body.versionId, "Draft version"); }
+    catch (error) { return fail(error.message); }
+
+    let client;
+    try {
+        const yearId = positiveInteger(body.academicYearId, "Academic year");
+        client = await connectDB(context);
+        await client.query("BEGIN");
+        const version = await client.query(`
+            SELECT v.id, v.status
+            FROM timetable_versions v
+            JOIN school_timetable_settings sts ON sts.id=v.settings_id
+            WHERE v.id=$1 AND sts.school_id=$2 AND sts.academic_year_id=$3
+            FOR UPDATE OF v
+        `, [versionId, schoolId, yearId]);
+
+        if (!version.rows.length) {
+            await client.query("ROLLBACK");
+            return fail("The selected draft was not found for this school and academic year.", 404);
+        }
+        if (String(version.rows[0].status).toLowerCase() !== "draft") {
+            await client.query("ROLLBACK");
+            return fail("Only unpublished drafts can be deleted. Published timetables are protected.", 409);
+        }
+
+        const deletedEntries = await client.query(
+            "DELETE FROM timetable_entries WHERE version_id=$1",
+            [versionId]
+        );
+        await client.query("DELETE FROM timetable_versions WHERE id=$1", [versionId]);
+        await client.query("COMMIT");
+        return json({
+            success: true,
+            message: "Draft deleted successfully.",
+            versionId: String(versionId),
+            deletedEntries: deletedEntries.rowCount || 0
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Timetable draft deletion error:", error);
+        return fail(error.message || "Unable to delete the selected draft.", 500);
+    } finally {
+        if (client) await client.end().catch(() => {});
+    }
+}
