@@ -2153,6 +2153,12 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
                 return (timeToMinutes(aa[1])??0)-(timeToMinutes(bb[1])??0) ||
                     (timeToMinutes(aa[2])??0)-(timeToMinutes(bb[2])??0) || aa[0].localeCompare(bb[0]);
             });
+            // Re-number lesson slots from their actual chronological order. Do not
+            // trust legacy period_number values, which may restart between ranges.
+            dayData.forEach(items=>{
+                let lessonNumber=0;
+                items.forEach(item=>{ if(item.kind==="slot") item.displayPeriodNumber=++lessonNumber; });
+            });
             const rowDefs=orderedKeys.map(key=>{
                 const perDay={};
                 dayData.forEach((items,day)=>{
@@ -2166,7 +2172,7 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
             const head=`<tr><th>PERIOD</th><th>TIME</th>${days.map(day=>`<th>${esc(dayHeaders[day]||day.toUpperCase())}</th>`).join("")}</tr>`;
             const body=rowDefs.map((def,i)=>{
                 const sample=Object.values(def.perDay)[0];
-                const periodLabel=sample?.kind==="activity"?(sample.activityType||"ACTIVITY").toUpperCase():(sample?.periodNumber??i+1);
+                const periodLabel=sample?.kind==="activity"?(sample.activityType||"ACTIVITY").toUpperCase():(sample?.displayPeriodNumber??i+1);
                 return `<tr><td><strong>${esc(periodLabel)}</strong></td><td style="white-space:nowrap">${esc(def.time)}</td>${days.map(day=>{
                     const item=def.perDay[day];
                     if(!item)return '<td class="empty-slot" style="min-width:120px;text-align:center;color:var(--muted)">—</td>';
@@ -2184,8 +2190,25 @@ function renderGeneratedDrafts(versions,timetableStructure=[]){
         }).join("");
         const legend=teacherIds.length?`<div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:10px"><strong style="width:100%">TEACHER COLOUR KEY</strong>${teacherIds.map(id=>`<span style="display:inline-flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:17px;height:17px;border-radius:4px;background:${teacherColors.get(id)};border:1px solid #64748b"></span><span>${esc(teacherNames.get(id)||`Teacher ${id}`)}</span></span>`).join("")}</div>`:"";
         const created=version.createdAt?new Date(version.createdAt).toLocaleString():"";
-        return `<details class="panel" ${index===0?'open':''} style="margin:12px 0"><summary style="cursor:pointer;padding:14px;font-weight:700">${esc(version.versionName||`Draft version ${version.versionNumber}`)} <span class="badge">${esc(version.status||"draft")}</span> <small style="font-weight:400;color:var(--muted)"> · ${rows.length} assigned periods · ${esc(created)}</small></summary><div class="panel-body" style="padding-top:0">${classTables||'<div class="empty-state">This version has no saved timetable entries.</div>'}${legend}</div></details>`;
+        const deleteButton=String(version.status||"").toLowerCase()==="draft"
+            ? `<button type="button" class="btn btn-danger" style="margin-left:12px" onclick="event.stopPropagation();deleteGeneratedDraft('${esc(version.versionId)}')"><i class="fas fa-trash"></i> Delete draft</button>`
+            : "";
+        return `<details class="panel" ${index===0?'open':''} style="margin:12px 0"><summary style="cursor:pointer;padding:14px;font-weight:700">${esc(version.versionName||`Draft version ${version.versionNumber}`)} <span class="badge">${esc(version.status||"draft")}</span> <small style="font-weight:400;color:var(--muted)"> · ${rows.length} assigned periods · ${esc(created)}</small>${deleteButton}</summary><div class="panel-body" style="padding-top:0">${classTables||'<div class="empty-state">This version has no saved timetable entries.</div>'}${legend}</div></details>`;
     }).join("");
+}
+
+async function deleteGeneratedDraft(versionId){
+    const id=Number(versionId);
+    if(!Number.isSafeInteger(id)||id<=0){showToast("Invalid draft identifier.","error");return;}
+    if(!selectedAcademicYearId){showToast("Select an academic year first.","warning");return;}
+    if(!confirm("Delete this unpublished timetable draft and all entries belonging to it? This cannot be undone. Published timetables will not be affected."))return;
+    try{
+        const result=await apiRequest("DELETE",{versionId:id,academicYearId:Number(selectedAcademicYearId)},null,DRAFTS_API);
+        showToast(result.message||"Draft deleted successfully.");
+        await loadGeneratedDrafts(selectedAcademicYearId);
+    }catch(error){
+        showToast(error.message||"Unable to delete this draft.","error");
+    }
 }
 
 function renderFeasibilityResult(result){
