@@ -48,17 +48,6 @@ function addIssue(list, severity, code, message, extra = {}) {
     list.push({ severity, code, message, ...extra });
 }
 
-async function allocateId(client, tableName) {
-    if (!['timetable_versions','timetable_entries'].includes(tableName)) throw new Error('Invalid timetable table.');
-    const sequence = await client.query('SELECT pg_get_serial_sequence($1, $2) AS sequence_name', [`public.${tableName}`, 'id']);
-    if (sequence.rows[0]?.sequence_name) {
-        const next = await client.query('SELECT nextval($1::regclass) AS id', [sequence.rows[0].sequence_name]);
-        return Number(next.rows[0].id);
-    }
-    const current = await client.query(`SELECT COALESCE(MAX(id),0)+1 AS id FROM ${tableName}`);
-    return Number(current.rows[0].id);
-}
-
 export async function onRequestPost(context) {
     const auth = await requireSchoolAdmin(context);
     if (auth.error) return auth.error;
@@ -322,59 +311,63 @@ export async function onRequestPost(context) {
             if(limitHit)addIssue(warnings,"warning","SEARCH_LIMIT",`The search reached ${SEARCH_LIMIT.toLocaleString()} attempts. The checker cannot yet conclude whether a valid timetable exists.`);
             else addIssue(issues,"error","NO_VALID_ARRANGEMENT","All available arrangements were tested, but the selected classes cannot be scheduled without breaking the hard constraints.");
         }
-        const status=(!solved && limitHit) ? "search_incomplete" : (issues.length ? "infeasible" : (warnings.length ? "feasible_with_warnings" : "feasible"));
+        const status=issues.length? (limitHit?"search_incomplete":"infeasible") : (warnings.length?"feasible_with_warnings":"feasible");
         const summary={selectedClasses:selectedIds.length,scopes:requirements.reduce((n,r,i)=>n+(i===0||r.classId!==requirements[i-1].classId||r.subclassId!==requirements[i-1].subclassId?1:0),0),requirements:requirements.length,lessonSessions:sessions.length,periodsRequired:requirements.reduce((n,r)=>n+r.periods,0),searchNodes:nodes,searchLimit:SEARCH_LIMIT};
+        const message=status==="feasible"?"A valid timetable arrangement was found.":status==="feasible_with_warnings"?"A valid arrangement was found, with preference warnings.":status==="search_incomplete"?"The search limit was reached. Feasibility is not yet confirmed.":"No valid arrangement was found.";
 
-        // Generation is performed only from a server-calculated solution. Client-supplied
-        // placements are never accepted, and each generation creates a new draft version.
-        let generated = null;
+        // Generation is a separate, explicit request. Always solve again on the server,
+        // and never save a partial, infeasible, or search-incomplete arrangement.
         if (body.generate === true) {
-            if (!solved || (status !== "feasible" && status !== "feasible_with_warnings")) {
-                return json({success:false,status,summary,issues,warnings,checkedAt:new Date().toISOString(),message:"A confirmed feasible arrangement is required before draft generation."}, 409);
+            if (status !== "feasible" && status !== "feasible_with_warnings") {
+                return json({success:false,status,summary,issues,warnings,checkedAt:new Date().toISOString(),message:"Generation stopped. The selected classes do not yet have a confirmed valid arrangement, so no draft was saved."},409);
             }
             await client.query("BEGIN");
             try {
-                await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`timetable-global-id-allocation`]);
-                const versionResult = await client.query(`
-                    SELECT COALESCE(MAX(version_number),0)+1 AS next_version
-                    FROM timetable_versions WHERE settings_id=$1
-                `, [settingsId]);
-                const versionNumber = Number(versionResult.rows[0].next_version);
-                const versionId = await allocateId(client, "timetable_versions");
-                const versionName = `Generated draft ${versionNumber}`;
+                // Serialize version numbering and explicit IDs for schemas where id has no default.
+                await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fila-timetable-global-generation-id-lock"]);
+                const versionNumberResult=await client.query(
+                    "SELECT COALESCE(MAX(version_number),0)+1 AS next_version FROM timetable_versions WHERE settings_id=$1",
+                    [settingsId]
+                );
+                const versionNumber=Number(versionNumberResult.rows[0].next_version);
+                const versionIdResult=await client.query("SELECT COALESCE(MAX(id),0)+1 AS next_id FROM timetable_versions");
+                const versionId=String(versionIdResult.rows[0].next_id);
+                const versionName=`Generated Draft ${versionNumber}`;
                 await client.query(`
                     INSERT INTO timetable_versions
-                    (id,settings_id,version_number,status,version_name,generation_notes,created_by)
+                        (id,settings_id,version_number,status,version_name,generation_notes,created_by)
                     VALUES ($1,$2,$3,'draft',$4,$5,$6)
-                `, [versionId,settingsId,versionNumber,versionName,
-                    `Generated for ${selectedIds.length} selected class(es). Feasibility search examined ${nodes} nodes.`,
-                    Number(auth.userId)]);
+                `,[versionId,settingsId,versionNumber,versionName,
+                    `Generated for classes ${selectedIds.join(", ")} after a successful server-side feasibility search.`,auth.userId]);
 
-                let inserted = 0;
-                for (const p of placements) {
-                    const r = p.session.req;
-                    for (const slot of p.cand.slots) {
-                        const entryId = await allocateId(client, "timetable_entries");
-                        const isCo = r.category === "co_curricular";
+                const firstEntryIdResult=await client.query("SELECT COALESCE(MAX(id),0)+1 AS next_id FROM timetable_entries");
+                let nextEntryId=BigInt(firstEntryIdResult.rows[0].next_id);
+                let generatedEntries=0;
+                for (const placement of placements) {
+                    const req=placement.session.req;
+                    for (const slot of placement.cand.slots) {
+                        const entryId=(nextEntryId++).toString();
+                        const isCoCurricular=req.category==="co_curricular";
                         await client.query(`
                             INSERT INTO timetable_entries
-                            (id,version_id,slot_id,class_id,subclass_id,subject_id,teacher_id,category,entry_type,activity_title,notes)
+                                (id,version_id,slot_id,class_id,subclass_id,subject_id,teacher_id,category,entry_type,activity_title,notes)
                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-                        `, [entryId,versionId,slot.id,r.classId,r.subclassId,
-                            isCo ? null : r.subjectId,r.teacherId,r.category,
-                            isCo ? "activity" : "lesson",isCo ? r.subjectName : null,
-                            p.session.double ? "Part of a generated double period." : null]);
-                        inserted++;
+                        `,[entryId,versionId,slot.id,req.classId,req.subclassId,
+                            isCoCurricular?null:req.subjectId,req.teacherId,req.category,
+                            isCoCurricular?"activity":"lesson",
+                            isCoCurricular?req.subjectName:null,
+                            placement.session.double?"Part of a generated double period.":"Generated timetable lesson."]);
+                        generatedEntries++;
                     }
                 }
                 await client.query("COMMIT");
-                generated = {versionId,versionNumber,versionName,entries:inserted,status:"draft"};
-            } catch (generationError) {
+                return json({success:true,status,summary,issues,warnings,checkedAt:new Date().toISOString(),message:"Draft timetable generated successfully.",generated:true,versionId,versionNumber,versionName,generatedEntries,generatedSessions:placements.length,selectedClassIds:selectedIds});
+            } catch (saveError) {
                 await client.query("ROLLBACK").catch(()=>{});
-                throw generationError;
+                throw saveError;
             }
         }
-        return json({success:true,status,summary,issues,warnings,generated,checkedAt:new Date().toISOString(),message:generated?`Draft timetable version ${generated.versionNumber} was generated successfully.`:status==="feasible"?"A valid timetable arrangement was found.":status==="feasible_with_warnings"?"A valid arrangement was found, with preference warnings.":status==="search_incomplete"?"The search limit was reached. Feasibility is not yet confirmed.":"No valid arrangement was found."});
+        return json({success:true,status,summary,issues,warnings,checkedAt:new Date().toISOString(),message});
     } catch(error) {
         console.error("Timetable feasibility check error:",error);
         return fail(error.message||"The feasibility check failed.",500);
