@@ -128,8 +128,25 @@ export async function onRequestPost(context) {
             if(!count.rows[0].total||saved.rows[0].total<count.rows[0].total){await client.query("ROLLBACK");return json({success:false,message:`Complete all learner report entries before submission. ${saved.rows[0].total} of ${count.rows[0].total} have been saved.`},409);}
             await client.query(`UPDATE report_card_batches SET status='submitted',submitted_by=$2,submitted_at=NOW(),updated_at=NOW() WHERE id=$1`,[batch.id,auth.userId]);
         } else if(action==="review"){
-            if(auth.role!=="dos"){await client.query("ROLLBACK");return json({success:false,message:"Only the DOS can review submitted report cards."},403);}
-            if(batch.status!=="submitted"){await client.query("ROLLBACK");return json({success:false,message:"Only submitted report cards can be reviewed."},409);}
+            if(auth.role!=="dos" && auth.role!=="school_admin"){
+                await client.query("ROLLBACK");
+                return json({success:false,message:"Only the DOS or School Admin (where no active DOS exists) can review submitted report cards."},403);
+            }
+            if(auth.role==="school_admin"){
+                const activeDos=await client.query(`
+                    SELECT 1 FROM users
+                    WHERE school_id=$1 AND role='dos' AND status='active'
+                    LIMIT 1
+                `,[schoolId]);
+                if(activeDos.rowCount){
+                    await client.query("ROLLBACK");
+                    return json({success:false,message:"This school has an active DOS. The DOS must review these report cards before the School Admin can publish them."},403);
+                }
+            }
+            if(batch.status!=="submitted"){
+                await client.query("ROLLBACK");
+                return json({success:false,message:"Only submitted report cards can be reviewed."},409);
+            }
             await client.query(`UPDATE report_card_batches SET status='reviewed',reviewed_by=$2,reviewed_at=NOW(),updated_at=NOW() WHERE id=$1`,[batch.id,auth.userId]);
         } else if(action==="publish"){
             if(auth.role!=="school_admin"){await client.query("ROLLBACK");return json({success:false,message:"Only the School Admin can publish report cards."},403);}

@@ -583,6 +583,63 @@ const manageScopeId =
         );
 
         /* ---------------------------------------------
+           LOAD EXAMINATIONS
+
+           Examinations are stored as one row per
+           school + class + subject + academic period.
+           They are listed separately from normal tests.
+        --------------------------------------------- */
+
+        let examinationVisibility = "TRUE";
+        let examinationParameters = [];
+
+        if (auth.role === "sector_admin") {
+            examinationVisibility = "s.sector_id = $1";
+            examinationParameters = [auth.sectorId];
+        } else if (["school_admin", "dos"].includes(auth.role)) {
+            examinationVisibility = "e.school_id = $1";
+            examinationParameters = [auth.schoolId];
+        } else if (auth.role === "teacher") {
+            examinationVisibility = `EXISTS (
+                SELECT 1
+                FROM teachers tr
+                INNER JOIN teacher_assignments ta
+                    ON ta.teacher_id = tr.id
+                   AND ta.school_id = tr.school_id
+                WHERE tr.user_id = $1
+                  AND ta.school_id = e.school_id
+                  AND ta.class_id = e.class_id
+                  AND ta.subject_id = e.subject_id
+            )`;
+            examinationParameters = [auth.userId];
+        }
+
+        const examinationsResult = await client.query(
+            `
+            SELECT
+                e.id,
+                e.exam_name,
+                e.exam_type,
+                e.total_marks,
+                e.exam_date,
+                e.created_at,
+                e.school_id,
+                s.school_name,
+                e.class_id,
+                c.class_name,
+                e.subject_id,
+                sub.subject_name
+            FROM examinations e
+            INNER JOIN schools s ON s.id = e.school_id
+            INNER JOIN classes c ON c.id = e.class_id
+            INNER JOIN subjects sub ON sub.id = e.subject_id
+            WHERE ${examinationVisibility}
+            ORDER BY e.created_at DESC, s.school_name, c.class_name, sub.subject_name
+            `,
+            examinationParameters
+        );
+
+        /* ---------------------------------------------
            LOAD SCHOOLS FOR TEST FORM
         --------------------------------------------- */
 
@@ -789,6 +846,7 @@ const manageScopeId =
         return json({
             success: true,
             tests: testsResult.rows,
+            examinations: examinationsResult.rows,
             schools,
             classes,
             subjects: subjectsResult.rows,
