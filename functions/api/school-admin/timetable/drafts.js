@@ -25,6 +25,72 @@ export async function onRequestGet(context) {
         );
         if (!year.rows.length) return fail("The selected academic year does not belong to your school.", 404);
 
+        // Load the complete configured structure independently of generated entries.
+        // This ensures empty periods and enabled days remain visible in every subclass.
+        const settings = await client.query(
+            "SELECT id FROM school_timetable_settings WHERE school_id=$1 AND academic_year_id=$2 ORDER BY id DESC LIMIT 1",
+            [schoolId, yearId]
+        );
+        let timetableStructure = [];
+        if (settings.rows.length) {
+            const settingsId = settings.rows[0].id;
+            const structureResult = await client.query(`
+                SELECT td.id AS day_id, td.day_of_week,
+                       ts.id AS slot_id, ts.start_time, ts.end_time,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY td.id
+                           ORDER BY ts.start_time, ts.end_time, ts.id
+                       ) AS chronological_period_number
+                FROM timetable_days td
+                LEFT JOIN timetable_time_ranges tr ON tr.day_id=td.id
+                LEFT JOIN timetable_slots ts ON ts.time_range_id=tr.id
+                WHERE td.settings_id=$1 AND td.is_enabled=TRUE
+                ORDER BY td.day_of_week, ts.start_time, ts.end_time, ts.id
+            `, [settingsId]);
+
+            const activityResult = await client.query(`
+                SELECT ta.id, ta.day_id, ta.title, ta.activity_type,
+                       ta.start_time, ta.end_time, ta.applies_to_all,
+                       ta.class_id, ta.subclass_id, td.day_of_week
+                FROM timetable_activities ta
+                JOIN timetable_days td ON td.id=ta.day_id
+                WHERE td.settings_id=$1 AND td.is_enabled=TRUE
+                ORDER BY td.day_of_week, ta.start_time, ta.end_time, ta.id
+            `, [settingsId]);
+
+            const names = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+            const dayMap = new Map();
+            for (const row of structureResult.rows) {
+                const day = Number(row.day_of_week);
+                if (!dayMap.has(day)) dayMap.set(day, {
+                    dayOfWeek: day, dayName: names[day] || "", slots: [], activities: []
+                });
+                if (row.slot_id != null) dayMap.get(day).slots.push({
+                    slotId: String(row.slot_id),
+                    periodNumber: Number(row.chronological_period_number),
+                    startTime: String(row.start_time).slice(0, 5),
+                    endTime: String(row.end_time).slice(0, 5)
+                });
+            }
+            for (const row of activityResult.rows) {
+                const day = Number(row.day_of_week);
+                if (!dayMap.has(day)) dayMap.set(day, {
+                    dayOfWeek: day, dayName: names[day] || "", slots: [], activities: []
+                });
+                dayMap.get(day).activities.push({
+                    activityId: String(row.id),
+                    title: row.title,
+                    activityType: row.activity_type,
+                    startTime: String(row.start_time).slice(0, 5),
+                    endTime: String(row.end_time).slice(0, 5),
+                    appliesToAll: row.applies_to_all,
+                    classId: row.class_id == null ? null : Number(row.class_id),
+                    subclassId: row.subclass_id == null ? null : Number(row.subclass_id)
+                });
+            }
+            timetableStructure = [...dayMap.values()].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+        }
+
         const result = await client.query(`
             WITH chronological_slots AS (
                 SELECT
@@ -118,7 +184,12 @@ export async function onRequestGet(context) {
                 });
             }
         }
-        return json({ success: true, academicYear: year.rows[0], versions: [...versions.values()] });
+        return json({
+            success: true,
+            academicYear: year.rows[0],
+            timetableStructure,
+            versions: [...versions.values()]
+        });
     } catch (error) {
         console.error("Timetable draft listing error:", error);
         return fail(error.message || "Unable to load saved timetable drafts.", 500);
